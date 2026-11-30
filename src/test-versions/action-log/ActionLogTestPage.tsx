@@ -4,6 +4,8 @@
    but each tab is a separate version of the Action log so they can be compared:
      • Version 1 — the Action log tab as built in the Meeting prototype
        (src/meeting/ActionLogTab, Figma Meetings 33037:404462)
+     • Versions 2–4 — horizontal-scroll patterns for extra columns:
+       sticky scrollbar, ← → scroll buttons, edge shadow hint
      • Reports — UX audit, Usability study and Design review (same format as
        the Board book Reports tab). */
 
@@ -35,10 +37,13 @@ const USER = {
   userEmail: 'thompsonolivia@gmail.com',
 }
 
-type VersionTab = 'v1' | 'reports'
+type VersionTab = 'v1' | 'v2' | 'v3' | 'v4' | 'reports'
 
 const TABS: TabItem[] = [
   { id: 'v1', label: 'Version 1' },
+  { id: 'v2', label: 'Version 2 · Sticky scrollbar' },
+  { id: 'v3', label: 'Version 3 · Scroll buttons' },
+  { id: 'v4', label: 'Version 4 · Edge shadow' },
   { id: 'reports', label: 'Reports' },
 ]
 
@@ -110,6 +115,9 @@ export default function ActionLogTestPage() {
 
         <div className={styles.content}>
           {activeTab === 'v1' && <ActionLogTab />}
+          {activeTab === 'v2' && <ActionLogTab scrollPattern="scrollbar" />}
+          {activeTab === 'v3' && <ActionLogTab scrollPattern="buttons" />}
+          {activeTab === 'v4' && <ActionLogTab scrollPattern="shadow" />}
           {activeTab === 'reports' && <ActionLogReportsPage />}
         </div>
       </main>

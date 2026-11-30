@@ -43,6 +43,10 @@ export interface ActionItem {
   /** Assignee ids who have marked their part done. */
   doneBy:      string[]
   due:         string          // ISO date
+  /** Assignee id of whoever raised the action. */
+  createdBy:   string
+  createdOn:   string          // ISO date
+  completedOn: string | null   // ISO date, only for Completed actions
   linkedTo:    string[]
   description: string
   attachments: ActionAttachment[]
@@ -50,7 +54,25 @@ export interface ActionItem {
 
 export interface ActionGroup { id: string; name: string; actions: ActionItem[] }
 
-const LINKED = ['Board of directors / February 2024', '2. Results of 2023 Q1']
+/* "Today" for the prototype is November 2026: Overdue actions are due before it,
+   Draft / In progress after it. */
+const DUE_BY_STATUS: Record<ActionStatus, string> = {
+  Draft:         '2026-12-11',
+  'In progress': '2026-12-04',
+  Overdue:       '2026-11-06',
+  Completed:     '2026-10-23',
+}
+
+/** Deterministic sample "created by / on / completed on" so rows differ. */
+function createdMeta(id: string, status: ActionStatus): Pick<ActionItem, 'createdBy' | 'createdOn' | 'completedOn'> {
+  const n = [...id].reduce((t, c) => t + c.charCodeAt(0), 0)
+  const day = String(1 + (n * 7) % 27).padStart(2, '0')
+  return {
+    createdBy:   USERS[(n * 3) % USERS.length].id,
+    createdOn:   `2026-${n % 2 ? '09' : '10'}-${day}`,
+    completedOn: status === 'Completed' ? `2026-10-${String(2 + (n * 5) % 26).padStart(2, '0')}` : null,
+  }
+}
 
 function item(
   id: string, title: string, status: ActionStatus, assignees: string[],
@@ -59,75 +81,64 @@ function item(
   return {
     id, title, status, assignees,
     doneBy: status === 'Completed' ? [...assignees] : [],
-    due: '2025-04-24',
-    linkedTo: LINKED,
+    due: DUE_BY_STATUS[status],
+    ...createdMeta(id, status),
+    linkedTo: [],
     description: '',
     attachments: [],
     ...extra,
   }
 }
 
+/** Builds a meeting group and links its actions back to that meeting. */
+function group(id: string, name: string, actions: ActionItem[]): ActionGroup {
+  return {
+    id, name,
+    actions: actions.map(a => ({ ...a, linkedTo: a.linkedTo.length ? a.linkedTo : [name, '2. Results of 2026 Q3'] })),
+  }
+}
+
 export const SEED_GROUPS: ActionGroup[] = [
-  {
-    id: 'dec-2026',
-    name: 'Board of Directors / December 2026',
-    actions: [
-      item('a1', 'Board - Reinstatement of AFRACMA membership 11/11/25', 'Overdue', ['michael']),
-      item('a2', 'Board - Admission to membership 11/11/25', 'Draft', ['logan']),
-    ],
-  },
-  {
-    id: 'jun-2026',
-    name: 'Board of Directors / June 2026',
-    actions: [
-      item('a3', 'Board - Endorsement of Joint Statement Supporting the National Anti-Racism Framework', 'Overdue', ['michael']),
-      item('a4', 'Board - Admission to membership 23/04/26', 'Draft', ['logan']),
-      item('a5', 'Board - Appointments 14/05/26', 'Completed', ['olivia']),
-      item('a6', 'Distribute new policy across departments and based on this prepare a report.', 'In progress',
-        ['liam', 'alexander', 'sophia', 'olivia'],
-        {
-          due: '2025-04-29',
-          attachments: [
-            { id: 'f1', name: 'STAR Enterprises report - December 28 2024.doc' },
-            { id: 'f2', name: 'Financial results 2024.xls' },
-          ],
-        }),
-      item('a7', 'Board - Admission to membership 08/05/26', 'Completed', ['bella-s']),
-    ],
-  },
-  {
-    id: 'feb-2026-a',
-    name: 'Board of Directors / February 2026',
-    actions: [
-      item('b1', 'Board - Approval to sign Deed of Variation from the Commonwealth', 'In progress', ['liam', 'christopher', 'joshua', 'anna']),
-      item('b2', 'Review the draft annual report before circulation', 'In progress', ['olivia']),
-      item('b3', 'Confirm venue for the April offsite', 'Completed', ['alexander']),
-    ],
-  },
-  {
-    id: 'feb-2026-b',
-    name: 'Board of Directors / February 2026',
-    actions: [
-      item('c1', 'Board - Approval to sign Deed of Variation from the Commonwealth', 'In progress', ['liam']),
-      item('c2', 'Update the conflicts of interest register', 'Draft', ['christopher']),
-      item('c3', 'Circulate revised terms of reference', 'Completed', ['joshua']),
-      item('c4', 'Prepare the risk appetite statement', 'In progress', ['bella-m']),
-      item('c5', 'Collect director skills matrix responses', 'Overdue', ['anna']),
-      item('c6', 'Schedule the committee chair handover', 'Draft', ['sophia']),
-    ],
-  },
-  {
-    id: 'feb-2026-c',
-    name: 'Board of Directors / February 2026',
-    actions: [
-      item('d1', 'Distribute new policy across departments and based on this prepare a report.', 'In progress', ['liam', 'olivia', 'bella-m', 'logan']),
-      item('d2', 'Sign off the internal audit plan', 'Completed', ['michael']),
-      item('d3', 'Share the sustainability disclosure draft', 'Draft', ['alexander']),
-      item('d4', 'Renew director and officer insurance', 'Overdue', ['bella-s']),
-      item('d5', 'Collect apologies for the March meeting', 'Completed', ['logan']),
-      item('d6', 'Publish the updated delegations register', 'In progress', ['christopher']),
-    ],
-  },
+  group('nov-2026', 'Board of Directors / November 2026', [
+    item('a1', 'Board - Reinstatement of AFRACMA membership 11/11/26', 'Overdue', ['michael']),
+    item('a2', 'Board - Admission to membership 11/11/26', 'Draft', ['logan']),
+  ]),
+  group('oct-2026', 'Board of Directors / October 2026', [
+    item('a3', 'Board - Endorsement of Joint Statement Supporting the National Anti-Racism Framework', 'Overdue', ['michael']),
+    item('a4', 'Board - Admission to membership 23/10/26', 'Draft', ['logan']),
+    item('a5', 'Board - Appointments 14/10/26', 'Completed', ['olivia']),
+    item('a6', 'Distribute new policy across departments and based on this prepare a report.', 'In progress',
+      ['liam', 'alexander', 'sophia', 'olivia'],
+      {
+        due: '2026-12-02',
+        attachments: [
+          { id: 'f1', name: 'STAR Enterprises report - October 28 2026.doc' },
+          { id: 'f2', name: 'Financial results 2026.xls' },
+        ],
+      }),
+    item('a7', 'Board - Admission to membership 08/10/26', 'Completed', ['bella-s']),
+  ]),
+  group('sep-2026', 'Board of Directors / September 2026', [
+    item('b1', 'Board - Approval to sign Deed of Variation from the Commonwealth', 'In progress', ['liam', 'christopher', 'joshua', 'anna']),
+    item('b2', 'Review the draft annual report before circulation', 'In progress', ['olivia']),
+    item('b3', 'Confirm venue for the December offsite', 'Completed', ['alexander']),
+  ]),
+  group('aug-2026', 'Board of Directors / August 2026', [
+    item('c1', 'Update the delegations of authority policy', 'In progress', ['liam']),
+    item('c2', 'Update the conflicts of interest register', 'Draft', ['christopher']),
+    item('c3', 'Circulate revised terms of reference', 'Completed', ['joshua']),
+    item('c4', 'Prepare the risk appetite statement', 'In progress', ['bella-m']),
+    item('c5', 'Collect director skills matrix responses', 'Overdue', ['anna']),
+    item('c6', 'Schedule the committee chair handover', 'Draft', ['sophia']),
+  ]),
+  group('jul-2026', 'Board of Directors / July 2026', [
+    item('d1', 'Brief department heads on the revised procurement policy', 'In progress', ['liam', 'olivia', 'bella-m', 'logan']),
+    item('d2', 'Sign off the internal audit plan', 'Completed', ['michael']),
+    item('d3', 'Share the sustainability disclosure draft', 'Draft', ['alexander']),
+    item('d4', 'Renew director and officer insurance', 'Overdue', ['bella-s']),
+    item('d5', 'Collect apologies for the August meeting', 'Completed', ['logan']),
+    item('d6', 'Publish the updated delegations register', 'In progress', ['christopher']),
+  ]),
 ]
 
 /* ── Filtering ─────────────────────────────────────────────── */

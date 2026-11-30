@@ -107,7 +107,7 @@
 }
 .link:hover { text-decoration: underline; }
 
-/* "…Show more" sits over the end of the second line. */
+/* "Show more" sits over the end of the second line. */
 .moreLink {
   position: absolute;
   right: 0;
@@ -184,11 +184,38 @@
 .attachment:hover .fileMenu,
 .attachment:focus-within .fileMenu { opacity: 1; }
 
-/* Inline "Add draft action" row: field fills, 8 to the Cancel / Create buttons. */
-.draftInput {
+/* Draft action (Figma "Draft action"): View = text + "⋯" (8 apart, the 32px button is
+   centred on the first line, so the row stays 20px); Edit = field, 16, Save + Cancel (8 apart). */
+.draftView {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-8);
+}
+
+.draftText {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-base);
+  line-height: var(--line-height-base);
+  color: var(--color-text-primary);
+}
+
+.draftMenu { margin-block: calc(-1 * var(--space-6)); }
+
+/* Gap between drafts is 8 (.drafts); an item in edit mode adds 4 each side → 12 to its neighbours. */
+.draftEditItem { display: block; margin-block: var(--space-4); }
+
+.draftEdit {
+  display: flex;
+  align-items: center;
+  gap: var(--space-16);
+}
+
+.draftButtons {
   display: flex;
   align-items: center;
   gap: var(--space-8);
+  flex-shrink: 0;
 }
 
 .draftField { flex: 1; min-width: 0; }

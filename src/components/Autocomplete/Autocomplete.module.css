@@ -278,7 +278,8 @@
 
 .droplist {
   position: fixed;
-  z-index: 8000;
+  /* Above the modal overlay (9000), like Dropdown, so it opens in front inside a modal. */
+  z-index: 9500;
   background: var(--stone-0);
   border-radius: var(--radius-md);
   box-shadow: var(--elevation-100);

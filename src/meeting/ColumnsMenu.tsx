@@ -1,7 +1,7 @@
 /* ColumnsMenu — table column customisation, as on the Tasks page: a "columns"
    icon button in the header opens a popover listing every column with a drag
    handle (reorder) and a checkbox (show / hide). The first column is locked:
-   always shown, never moved. */
+   always shown, never moved. While dragging, a line marks where the column will land. */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -83,9 +83,11 @@ export function ColumnsMenu({ items, hidden, onChange, className }: ColumnsMenuP
     setOverKey(null)
   }
 
+  const keys = items.map(i => i.key)
+
   return (
     <div ref={triggerRef} className={[styles.wrap, className].filter(Boolean).join(' ')}>
-      <Tooltip label="Customize columns" position="bottom">
+      <Tooltip label="Table settings" position="top">
         <Button
           variant="tertiary"
           intent="neutral"
@@ -110,7 +112,9 @@ export function ColumnsMenu({ items, hidden, onChange, className }: ColumnsMenuP
                 !hidden.has(it.key) ? styles.checked : '',
                 it.locked ? styles.locked : '',
                 dragKey === it.key ? styles.dragging : '',
-                overKey === it.key && dragKey !== it.key ? styles.over : '',
+                overKey === it.key && dragKey !== it.key
+                  ? (keys.indexOf(dragKey!) < keys.indexOf(it.key) ? styles.overAfter : styles.overBefore)
+                  : '',
               ].filter(Boolean).join(' ')}
               draggable={!it.locked}
               onDragStart={e => { setDragKey(it.key); e.dataTransfer.effectAllowed = 'move' }}

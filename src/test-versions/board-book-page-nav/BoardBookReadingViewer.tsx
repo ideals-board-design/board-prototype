@@ -67,7 +67,7 @@ import {
   type BoardBookItem,
   type FlatDoc,
 } from '../../meeting/BoardBook/boardBookData'
-import { AiPanel, CompactNav, PdfPage, SearchPanel, TocPanel, type TocVariant } from './BoardBookPageNavViewer'
+import { AiPanel, CompactNav, PdfPage, SearchPanel, TocPanel, stripExtension, type TocVariant } from './BoardBookPageNavViewer'
 import { PageStack, pageAtScroll, scrollToPage, type CommentPin } from './PageStack'
 import { useTocAutoCollapse } from './useTocAutoCollapse'
 import { DocumentToolsSheet } from './DocumentToolsSheet'
@@ -168,6 +168,16 @@ export interface BoardBookReadingViewerProps {
   /** Agenda panel spacing variant: tc1 (default), tc2 (tighter inside, looser
       between items), tc3 (grouped cards). */
   tocVariant?: TocVariant
+}
+
+/* Toolbar selector: no file extension; names over the limit are cut in the middle
+   (the ellipsis counts as one character). 16 with the drawer open, 35 closed. */
+function truncateMiddle(name: string, max: number): string {
+  if (name.length <= max) return name
+  const keep = max - 1
+  const head = Math.ceil(keep / 2)
+  const tail = Math.floor(keep / 2)
+  return `${name.slice(0, head).trimEnd()}…${name.slice(name.length - tail).trimStart()}`
 }
 
 export default function BoardBookReadingViewer({ book = MOCK_BOARD_BOOK, pageImage, toolsIn = 'bar', initialDocName = null, borderlessDocSelect = false, railTools = false, tocVariant = 'tc1' }: BoardBookReadingViewerProps) {
@@ -547,7 +557,7 @@ export default function BoardBookReadingViewer({ book = MOCK_BOARD_BOOK, pageIma
               >
                 {current && <span className={styles.docSelectIcon} aria-hidden="true"><Ico svg={FORMAT_ICON[current.doc.sourceFormat]} /></span>}
                 <span className={styles.docSelectNameWrap}>
-                  <span className={styles.docSelectName}>{current?.doc.name}</span>
+                  <span className={styles.docSelectName} title={current?.doc.name}>{current ? truncateMiddle(stripExtension(current.doc.name), tocOpen && !single ? 16 : 35) : ''}</span>
                   {/* Reading progress of THIS document (Figma 33424-221067): a 2px track
                       as wide as the name — short names hug, long ones stop at the cap. */}
                   {borderlessDocSelect && current && (
@@ -606,7 +616,6 @@ export default function BoardBookReadingViewer({ book = MOCK_BOARD_BOOK, pageIma
                           <div className={styles.toolMenuZoom} role="group" aria-label="Zoom">
                             <span className={styles.toolMenuLabel}>Zoom</span>
                             {barBtn('Zoom out', zoomOutSvg, () => zoomBy(-ZOOM_STEP), { disabled: zoomPct <= ZOOM_MIN, tip: 'bottom' })}
-                            <span className={styles.zoomValue} aria-live="polite">{zoomPct}%</span>
                             {barBtn('Zoom in', zoomInSvg, () => zoomBy(ZOOM_STEP), { disabled: zoomPct >= ZOOM_MAX, tip: 'bottom' })}
                           </div>
                           <span className={styles.zoomMenuDivider} aria-hidden="true" />
@@ -638,7 +647,6 @@ export default function BoardBookReadingViewer({ book = MOCK_BOARD_BOOK, pageIma
                           <div className={styles.toolMenuZoom} role="group" aria-label="Zoom">
                             <span className={styles.toolMenuLabel}>Zoom</span>
                             {barBtn('Zoom out', zoomOutSvg, () => zoomBy(-ZOOM_STEP), { disabled: zoomPct <= ZOOM_MIN, tip: 'bottom' })}
-                            <span className={styles.zoomValue} aria-live="polite">{zoomPct}%</span>
                             {barBtn('Zoom in', zoomInSvg, () => zoomBy(ZOOM_STEP), { disabled: zoomPct >= ZOOM_MAX, tip: 'bottom' })}
                           </div>
                           <span className={styles.zoomMenuDivider} aria-hidden="true" />
@@ -660,7 +668,6 @@ export default function BoardBookReadingViewer({ book = MOCK_BOARD_BOOK, pageIma
                   ) : (
                     <>
                       {barBtn('Zoom out', zoomOutSvg, () => zoomBy(-ZOOM_STEP), { disabled: zoomPct <= ZOOM_MIN, tip: 'bottom' })}
-                      <span className={styles.zoomValue} aria-live="polite">{zoomPct}%</span>
                       {barBtn('Zoom in', zoomInSvg, () => zoomBy(ZOOM_STEP), { disabled: zoomPct >= ZOOM_MAX, tip: 'bottom' })}
                       <span className={styles.groupGap} aria-hidden="true" />
                       {barBtn('Fit width', fitWidthSvg, () => toggleFit('width'), { active: fit === 'width', tip: 'bottom' })}
@@ -909,7 +916,6 @@ export default function BoardBookReadingViewer({ book = MOCK_BOARD_BOOK, pageIma
                 <span className={styles.barDivider} aria-hidden="true" />
                 <div className={styles.barGroup}>
                   {barBtn('Zoom out', zoomOutSvg, () => zoomBy(-ZOOM_STEP), { disabled: zoomPct <= ZOOM_MIN })}
-                  <span className={styles.zoomValue} aria-live="polite">{zoomPct}%</span>
                   {barBtn('Zoom in', zoomInSvg, () => zoomBy(ZOOM_STEP), { disabled: zoomPct >= ZOOM_MAX })}
                 </div>
               </>

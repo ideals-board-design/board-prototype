@@ -110,7 +110,7 @@
   margin: 0;
 }
 
-/* Description: 2 lines, then a green "…Show more" over the end of line two. */
+/* Description: 2 lines, then a green "Show more" over the end of line two. */
 .tocDescWrap { position: relative; }
 
 .tocClamped {

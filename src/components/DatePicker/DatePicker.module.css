@@ -293,7 +293,8 @@
 
 .popover {
   position: fixed;
-  z-index: 8000;
+  /* Above the modal overlay (9000), like Dropdown, so it opens in front inside a modal. */
+  z-index: 9500;
   width: fit-content;
 }
 

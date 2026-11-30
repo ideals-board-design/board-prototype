@@ -7,6 +7,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { Button } from '../components/Button/Button'
+import { Tooltip } from '../components/Tooltip/Tooltip'
 import { functional } from '../icons/functional'
 import styles from './ActionMenu.module.css'
 
@@ -37,6 +38,10 @@ export interface ActionMenuProps {
   /** Trigger button size (S=32px kebab for compact rows). */
   size?: 's' | 'm' | 'l'
   ariaLabel?: string
+  /** 'button' trigger rendered as a square icon-only button (needs triggerIcon; triggerLabel names it). */
+  iconOnlyTrigger?: boolean
+  /** Hover tooltip on the trigger (shown above it). */
+  tooltip?: string
   disabled?: boolean
   className?: string
 }
@@ -51,6 +56,8 @@ export function ActionMenu({
   triggerIcon,
   size = 'm',
   ariaLabel,
+  tooltip,
+  iconOnlyTrigger,
   disabled,
   className,
 }: ActionMenuProps) {
@@ -99,36 +106,51 @@ export function ActionMenu({
 
   const run = (fn: () => void) => { closeMenu(); fn() }
 
+  const kebabButton = (
+    <Button
+      variant="tertiary"
+      intent="neutral"
+      size={size}
+      disabled={disabled}
+      iconOnly={<span style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: ellipsisSvg }} />}
+      onClick={() => (open ? closeMenu() : openMenu())}
+      aria-label={ariaLabel ?? 'More options'}
+      aria-haspopup="menu"
+      aria-expanded={open}
+    />
+  )
+
+  const labelButton = (
+    <Button
+      variant={triggerVariant}
+      {...(triggerVariant === 'secondary' ? { intent: 'neutral' as const } : {})}
+      size={size}
+      disabled={disabled}
+      {...(iconOnlyTrigger
+        ? {
+            iconOnly: <span style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: triggerIcon ?? '' }} />,
+            'aria-label': ariaLabel ?? triggerLabel,
+          }
+        : {
+            iconLeft: triggerIcon ? <span style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: triggerIcon }} /> : undefined,
+          })}
+      onClick={() => (open ? closeMenu() : openMenu())}
+      aria-haspopup="menu"
+      aria-expanded={open}
+    >
+      {iconOnlyTrigger ? undefined : triggerLabel}
+    </Button>
+  )
+
   const vertical = placement === 'top' ? { bottom: pos.bottom } : { top: pos.top }
   const anchor = align === 'right' ? { ...vertical, right: pos.right } : { ...vertical, left: pos.left }
 
   return (
     <div ref={triggerRef} className={[styles.wrap, className].filter(Boolean).join(' ')}>
       {trigger === 'kebab' ? (
-        <Button
-          variant="tertiary"
-          intent="neutral"
-          size={size}
-          disabled={disabled}
-          iconOnly={<span style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: ellipsisSvg }} />}
-          onClick={() => (open ? closeMenu() : openMenu())}
-          aria-label={ariaLabel ?? 'More options'}
-          aria-haspopup="menu"
-          aria-expanded={open}
-        />
+        tooltip ? <Tooltip label={tooltip} position="top">{kebabButton}</Tooltip> : kebabButton
       ) : (
-        <Button
-          variant={triggerVariant}
-          {...(triggerVariant === 'secondary' ? { intent: 'neutral' as const } : {})}
-          size={size}
-          disabled={disabled}
-          iconLeft={triggerIcon ? <span style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: triggerIcon }} /> : undefined}
-          onClick={() => (open ? closeMenu() : openMenu())}
-          aria-haspopup="menu"
-          aria-expanded={open}
-        >
-          {triggerLabel}
-        </Button>
+        tooltip ? <Tooltip label={tooltip} position="top">{labelButton}</Tooltip> : labelButton
       )}
 
       {open && createPortal(

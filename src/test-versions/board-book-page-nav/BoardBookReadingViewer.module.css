@@ -325,15 +325,6 @@
   white-space: nowrap;
 }
 
-.zoomValue {
-  min-width: 44px;
-  text-align: center;
-  font-size: var(--text-sm);
-  font-weight: var(--font-weight-medium);
-  color: var(--color-text-primary);
-  font-variant-numeric: tabular-nums;
-}
-
 /* ── Narrow ───────────────────────────────────────────────────────────────── */
 @media (max-width: 1023px) {
   .canvasScroll { padding-inline: var(--space-16); }

@@ -5,7 +5,7 @@
    Read-only list of the meeting's agenda items, the reference the secretary
    writes the minutes against. Each item: number + title, presenter avatars and
    a "⋯" menu; time range, duration and purpose tag; then optional
-   Description (clamped to 2 lines with "…Show more"), Draft actions,
+   Description (clamped to 2 lines with "Show more"), Draft actions,
    Motions (status badge, title, "Manage motion" + "Copy results") and
    attachments. "Manage motion" and the item menu's "Add motion" open
    MotionDrawer (Figma 18636-58546 "Voting"), which runs the whole vote.
@@ -160,7 +160,7 @@ const formatSvg = (f: Format) =>
 
 /* --------------------------------------------------------------- pieces */
 
-/** Description clamped to 2 lines; "…Show more" appears only when it overflows. */
+/** Description clamped to 2 lines; "Show more" appears only when it overflows. */
 function Description({ text }: { text: string }) {
   const ref = useRef<HTMLParagraphElement>(null)
   const [expanded, setExpanded] = useState(false)
@@ -191,7 +191,7 @@ function Description({ text }: { text: string }) {
         </p>
         {!expanded && overflows && (
           <button type="button" className={[styles.link, styles.moreLink].join(' ')} onClick={() => setExpanded(true)}>
-            …Show more
+            Show more
           </button>
         )}
       </div>
