@@ -1,0 +1,148 @@
+.modalFooter {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-16);
+}
+
+.modalBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
+
+.modalText {
+  margin: 0;
+  font-size: var(--text-base);
+  line-height: var(--line-height-base);
+  color: var(--color-text-primary);
+}
+
+/* ── Shared: PDF viewer bar ─────────────────────────────────────────────── */
+.pdfBar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  box-sizing: border-box;
+  height: var(--space-56);
+  padding: 0 var(--space-16);
+  border-bottom: 1px solid var(--color-border);
+  overflow-x: auto;
+}
+
+.toolBtn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: var(--space-6);
+  border: none;
+  background: none;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+.toolBtn:hover {
+  background: var(--color-bg-hover);
+  color: var(--color-text-primary);
+}
+
+.fileSelect {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  height: 32px;
+  padding: 0 var(--space-8);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  font-family: var(--font-family);
+  font-size: var(--text-base);
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+.fileSelect:hover { background: var(--color-bg-hover); }
+
+.fileIcon,
+.chev {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+}
+.chev { color: var(--color-text-secondary); }
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  margin-inline: auto;
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: var(--text-base);
+  color: var(--color-text-secondary);
+}
+
+.pageBox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 32px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-primary);
+}
+
+.pageOf { color: var(--color-text-secondary); }
+
+.zoom {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* ── Footer status line ─────────────────────────────────────────────────── */
+.statusLine {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-16) var(--space-24);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--text-base);
+  color: var(--color-text-primary);
+}
+
+.approver {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-2) var(--space-8) var(--space-2) var(--space-2);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-hover);
+}
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-8);
+  padding: var(--space-12) var(--space-16);
+  border-radius: var(--radius-sm);
+  background: var(--color-highlight-bg);
+  font-size: var(--text-base);
+  line-height: var(--line-height-base);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+}
+
+.noticeIcon {
+  flex-shrink: 0;
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  color: var(--color-warning-bold);
+}

@@ -2,7 +2,7 @@
    Flows: status filter · assignee filter · list (expand/collapse, export) ·
    empty states · open task drawer. */
 
-import { useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button }          from '../components/Button/Button'
 import { Dropdown, type DropdownOption } from '../components/Dropdown/Dropdown'
 import { Drawer }          from '../components/Drawer/Drawer'
@@ -21,6 +21,7 @@ import { Checkbox }        from '../components/Checkbox/Checkbox'
 import { Autocomplete, type AutocompleteOption } from '../components/Autocomplete/Autocomplete'
 import { ActionMenu }      from './ActionMenu'
 import { ColumnsMenu }     from './ColumnsMenu'
+import { downloadBlob, printAsPdf, toXlsxBlob } from './exportFiles'
 import { useBreakpoint }   from '../hooks/useBreakpoint'
 import { arrows }          from '../icons/arrows'
 import { actions }         from '../icons/actions'
@@ -30,7 +31,7 @@ import { files }           from '../icons/files'
 import { dateTime }        from '../icons/dateTime'
 import {
   SEED_GROUPS, STATUSES, STATUS_COLOR, USERS, NO_FILTERS,
-  filterGroups, hasFilters, formatDue, toCsv, userById,
+  filterGroups, hasFilters, formatDue, userById,
   type ActionGroup, type ActionItem, type ActionStatus, type ActionFilters,
 } from './actionLogData'
 import styles from './ActionLogTab.module.css'
@@ -40,6 +41,8 @@ const svgOf = (set: { name: string; svg: string }[], name: string) => set.find(i
 const sortingSvg     = svgOf(arrows,     'expand')
 const chevronDownSvg = svgOf(arrows,     'angle-down-fill')
 const chevronRightSvg = svgOf(arrows,    'angle-right-fill')
+const arrowLeftSvg   = svgOf(arrows,     'arrow-left')
+const arrowRightSvg  = svgOf(arrows,     'arrow-right')
 const multiplySvg    = svgOf(actions,    'multiply')
 const plusSvg        = svgOf(actions,    'plus')
 const actionSvg      = svgOf(dateTime,   'tasks')
@@ -51,6 +54,7 @@ const filterOffSvg   = svgOf(actions,    'filter-slash')
 const filterSvg      = svgOf(actions,    'filter')
 const checkCircleSvg = svgOf(condition,  'check-circle')
 const pdfSvg         = svgOf(fileFormat, 'format-pdf')
+const xlsxSvg        = svgOf(fileFormat, 'format-xlsx')
 
 const avatarUrl = (id: string) => `https://i.pravatar.cc/40?u=${id}`
 const initialsOf = (name: string) => {
@@ -60,7 +64,12 @@ const initialsOf = (name: string) => {
 const Icon = ({ svg }: { svg: string }) => <span style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: svg }} />
 
 /* ── Filter options ────────────────────────────────────────── */
-const STATUS_OPTIONS: DropdownOption[] = STATUSES.map(s => ({ value: s, label: s }))
+/* Status filter (Figma 33039:12623): each option is shown as its status badge. */
+const STATUS_OPTIONS: DropdownOption[] = STATUSES.map(s => ({
+  value: s,
+  label: s,
+  labelNode: <BadgeStatus type={statusBadgeType(s)} label={s} />,
+}))
 const ASSIGNEE_OPTIONS: DropdownOption[] = USERS.map(u => ({
   value: u.id,
   label: u.name,
@@ -82,19 +91,31 @@ const PEOPLE_OPTIONS: AutocompleteOption[] = [...GROUP_OPTIONS, ...USER_OPTIONS]
 /* Agenda items for the "Linked to" picker (Figma Tasks 4354:66800). */
 const AGENDA_OPTIONS: AutocompleteOption[] = [
   '1. Call to Order',
-  '2. Results of 2023 Q1',
+  '2. Results of 2026 Q3',
   '2.1. Financial Performance: Growth Indicators',
   '3. CEO Report to Shareholders',
   '4. Committee Reports',
 ].map(l => ({ value: l, label: l }))
 
-const statusBadgeType = (s: ActionStatus) =>
-  s === 'Completed' ? 'positive' : s === 'Overdue' ? 'danger' : s === 'Draft' ? 'warning' : 'neutral'
+function statusBadgeType(s: ActionStatus) {
+  return s === 'Completed' ? 'positive' : s === 'Overdue' ? 'danger' : s === 'Draft' ? 'warning' : 'neutral'
+}
 
 /* ── Table columns — customisable via the header "columns" menu ── */
-type ColKey = 'status' | 'assignee' | 'due'
-const COLUMN_LABEL: Record<ColKey, string> = { status: 'Status', assignee: 'Assignee', due: 'Due date' }
-const DEFAULT_COLUMN_ORDER: ColKey[] = ['status', 'assignee', 'due']
+type ColKey = 'status' | 'assignee' | 'due' | 'createdBy' | 'createdOn' | 'completedOn'
+const COLUMN_LABEL: Record<ColKey, string> = {
+  status: 'Status', assignee: 'Assignee', due: 'Due date',
+  createdBy: 'Created by', createdOn: 'Created on', completedOn: 'Completed on',
+}
+const DEFAULT_COLUMN_ORDER: ColKey[] = ['status', 'assignee', 'due', 'createdBy', 'createdOn', 'completedOn']
+const COL_CLASS: Record<ColKey, string> = {
+  status: 'colStatus', assignee: 'colAssignee', due: 'colDue',
+  createdBy: 'colCreatedBy', createdOn: 'colCreatedOn', completedOn: 'colCompletedOn',
+}
+const COL_HAS_CLASS: Record<ColKey, string> = {
+  status: 'hasStatus', assignee: 'hasAssignee', due: 'hasDue',
+  createdBy: 'hasCreatedBy', createdOn: 'hasCreatedOn', completedOn: 'hasCompletedOn',
+}
 
 /* ── New request (Request ▾ menu) — empty drafts as in the Tasks drawer ── */
 type RequestKind = 'action' | 'signature' | 'survey'
@@ -108,9 +129,16 @@ const REQUEST_KINDS: Record<RequestKind, { label: string; icon: string; titlePla
 export interface ActionLogTabProps {
   /** Seed data; defaults to the Figma sample meetings. */
   groups?: ActionGroup[]
+  /** How extra columns are made discoverable when the table scrolls sideways (test versions).
+   *  `default` = the Meeting prototype; `scrollbar` = always-visible sticky bar;
+   *  `buttons` = ← → buttons; `shadow` = edge shadow hint. */
+  scrollPattern?: 'default' | 'scrollbar' | 'buttons' | 'shadow'
 }
 
-export function ActionLogTab({ groups: seed = SEED_GROUPS }: ActionLogTabProps = {}) {
+/** One column's worth of horizontal travel for the ← → buttons. */
+const SCROLL_STEP = 200
+
+export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'default' }: ActionLogTabProps = {}) {
   const [groups,   setGroups]   = useState<ActionGroup[]>(seed)
   const [filters,  setFilters]  = useState<ActionFilters>(NO_FILTERS)
   /* The first two meetings start open, as in the mockups. */
@@ -123,6 +151,28 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS }: ActionLogTabProps =
   const [colHidden, setColHidden] = useState<ReadonlySet<string>>(new Set())
   const shownCols = colOrder.filter(k => !colHidden.has(k))
   const lastKind = useRef<RequestKind>('action')
+  /* Horizontal-scroll state (buttons / edge-shadow patterns). */
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const [canLeft,  setCanLeft]  = useState(false)
+  const [canRight, setCanRight] = useState(false)
+  const syncScroll = useCallback(() => {
+    const el = scrollRef.current
+    if (!el) return
+    setCanLeft(el.scrollLeft > 1)
+    setCanRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 1)
+  }, [])
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    syncScroll()
+    const ro = new ResizeObserver(syncScroll)
+    ro.observe(el)
+    if (el.firstElementChild) ro.observe(el.firstElementChild)
+    return () => ro.disconnect()
+  }, [syncScroll])
+  function scrollByStep(dir: 1 | -1) {
+    scrollRef.current?.scrollBy({ left: dir * SCROLL_STEP, behavior: 'smooth' })
+  }
   if (creating) lastKind.current = creating.kind
   function startRequest(kind: RequestKind) {
     setSelected(null)
@@ -155,15 +205,11 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS }: ActionLogTabProps =
   const allOpen = visible.length > 0 && visible.every(g => open.has(g.id))
   const toggleAll = () => setOpen(allOpen ? new Set() : new Set(visible.map(g => g.id)))
 
-  function exportCsv() {
-    const blob = new Blob([toCsv(visible)], { type: 'text/csv;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = 'action-log.csv'
-    a.click()
-    URL.revokeObjectURL(url)
-  }
+  /* Export menu (Figma 33636:112332): the current — filtered — table as PDF or XLSX. */
+  const exportItems = [
+    { key: 'pdf',  label: 'Export as PDF',  icon: pdfSvg,  onSelect: () => printAsPdf(visible) },
+    { key: 'xlsx', label: 'Export as XLSX', icon: xlsxSvg, onSelect: () => downloadBlob(toXlsxBlob(visible), 'action-log.xlsx') },
+  ]
 
   /* ── Drawer state — keeps the last task while the panel slides out ── */
   const selectedItem = useMemo(
@@ -190,6 +236,7 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS }: ActionLogTabProps =
         size="m"
         placeholder="All statuses"
         options={STATUS_OPTIONS}
+        droplistClassName={styles.filterDroplist}
         value={filters.statuses}
         onChange={v => applyFilters({ ...filters, statuses: v as string[] })}
         clearable
@@ -200,6 +247,7 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS }: ActionLogTabProps =
         size="m"
         placeholder="All assignees"
         options={ASSIGNEE_OPTIONS}
+        droplistClassName={styles.filterDroplist}
         value={filters.assignees}
         onChange={v => applyFilters({ ...filters, assignees: v as string[] })}
         clearable
@@ -212,8 +260,8 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS }: ActionLogTabProps =
     <ColumnsMenu
       className={styles.columnsBtn}
       items={[
-        { key: 'name', label: 'Meeting and actions', locked: true },
-        ...colOrder.map(k => ({ key: k, label: COLUMN_LABEL[k] })),
+        { key: 'name', label: 'Name', locked: true },
+        ...colOrder.map(k => ({ key: k, label: COLUMN_LABEL[k], locked: k === 'due' })),
       ]}
       hidden={colHidden}
       onChange={(order, hidden) => {
@@ -227,21 +275,45 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS }: ActionLogTabProps =
     <div className={styles.root}>
       <div className={styles.main}>
 
-        {/* Toolbar */}
+        {/* Toolbar — Figma "Filters for action log": Default / Short (icon-only actions, 198px filters) */}
         <div className={styles.toolbar}>
+          <div className={styles.actions}>
+            {([false, true] as const).map(iconOnly => (
+              <ActionMenu
+                key={String(iconOnly)}
+                className={iconOnly ? styles.shortOnly : styles.defaultOnly}
+                trigger="button"
+                triggerVariant="primary"
+                triggerLabel="Request"
+                triggerIcon={plusSvg}
+                iconOnlyTrigger={iconOnly}
+                tooltip={iconOnly ? 'Request' : undefined}
+                align="left"
+                items={[
+                  { key: 'action',    label: 'Action',    icon: actionSvg,    onSelect: () => startRequest('action') },
+                  { key: 'signature', label: 'Signature', icon: signatureSvg, onSelect: () => startRequest('signature') },
+                  { key: 'survey',    label: 'Survey',    icon: surveySvg,    onSelect: () => startRequest('survey') },
+                ]}
+              />
+            ))}
+            {([false, true] as const).map(iconOnly => (
+              <ActionMenu
+                key={String(iconOnly)}
+                className={iconOnly ? styles.shortOnly : styles.defaultOnly}
+                trigger="button"
+                triggerVariant="secondary"
+                triggerLabel="Export"
+                triggerIcon={downloadSvg}
+                iconOnlyTrigger={iconOnly}
+                tooltip={iconOnly ? 'Export' : undefined}
+                align="left"
+                disabled={visible.length === 0}
+                items={exportItems}
+              />
+            ))}
+          </div>
+
           <div className={styles.filters}>
-            <ActionMenu
-              trigger="button"
-              triggerVariant="primary"
-              triggerLabel="Request"
-              triggerIcon={plusSvg}
-              align="left"
-              items={[
-                { key: 'action',    label: 'Action',    icon: actionSvg,    onSelect: () => startRequest('action') },
-                { key: 'signature', label: 'Signature', icon: signatureSvg, onSelect: () => startRequest('signature') },
-                { key: 'survey',    label: 'Survey',    icon: surveySvg,    onSelect: () => startRequest('survey') },
-              ]}
-            />
             {/* Wide pane: filters inline. Narrow pane (Reports pattern): one Filters button. */}
             <div className={styles.filtersInline}>
               {filterControls}
@@ -269,47 +341,68 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS }: ActionLogTabProps =
               Clear filters
             </Button>
           </div>
-          <Button
-            variant="secondary"
-            intent="neutral"
-            size="m"
-            {...(isCompact
-              ? { iconLeft: <Icon svg={downloadSvg} /> }
-              : { iconOnly: <Icon svg={downloadSvg} />, 'aria-label': 'Export' })}
-            disabled={visible.length === 0}
-            onClick={exportCsv}
-          >
-            {isCompact ? 'Export' : undefined}
-          </Button>
         </div>
 
         {/* Table */}
-        <div className={styles.tableScroll}>
+        <div className={[
+          styles.scrollFrame,
+          scrollPattern === 'shadow'  && styles.shadowFrame,
+          scrollPattern === 'shadow'  && canRight && styles.shadowRight,
+          scrollPattern === 'shadow'  && canLeft  && styles.shadowLeft,
+        ].filter(Boolean).join(' ')}>
+        <div
+          ref={scrollRef}
+          onScroll={syncScroll}
+          className={[
+            styles.tableScroll,
+            scrollPattern === 'scrollbar' && styles.alwaysScrollbar,
+            scrollPattern === 'buttons'   && styles.hiddenScrollbar,
+          ].filter(Boolean).join(' ')}
+        >
           <div className={styles.tableWrap}>
-          {visible.length > 0 && <div className={styles.columnsAnchor}>{columnsMenu}</div>}
+          {visible.length > 0 && (
+            <div className={styles.columnsAnchor}>
+              {scrollPattern === 'buttons' ? (
+                <div className={styles.headerTools}>
+                  <Button
+                    variant="tertiary" intent="neutral" size="m"
+                    iconOnly={<Icon svg={arrowLeftSvg} />}
+                    disabled={!canLeft}
+                    onClick={() => scrollByStep(-1)}
+                    aria-label="Scroll columns left"
+                  />
+                  <Button
+                    variant="tertiary" intent="neutral" size="m"
+                    iconOnly={<Icon svg={arrowRightSvg} />}
+                    disabled={!canRight}
+                    onClick={() => scrollByStep(1)}
+                    aria-label="Scroll columns right"
+                  />
+                  {columnsMenu}
+                </div>
+              ) : columnsMenu}
+            </div>
+          )}
           <table className={[
             styles.table,
-            shownCols.includes('status') ? styles.hasStatus : '',
-            shownCols.includes('assignee') ? styles.hasAssignee : '',
-            shownCols.includes('due') ? styles.hasDue : '',
+            scrollPattern === 'buttons' && styles.trailWide,
+            ...shownCols.map(k => styles[COL_HAS_CLASS[k]]),
           ].filter(Boolean).join(' ')}>
             <colgroup>
               <col />
               {shownCols.map(k => (
                 <col
                   key={k}
-                  className={[
-                    k === 'status' ? styles.colStatus : k === 'assignee' ? styles.colAssignee : styles.colDue,
-                    k === 'assignee' ? styles.assigneeCol : k === 'due' ? styles.dueCol : '',
-                  ].filter(Boolean).join(' ')}
+                  className={[styles[COL_CLASS[k]], k === 'status' ? '' : styles.extraCol].filter(Boolean).join(' ')}
                 />
               ))}
+              <col className={styles.colTrail} />
             </colgroup>
             <thead>
               <tr>
                 <th className={styles.expandTh}>
                   <div className={styles.expandInner}>
-                    <Tooltip label={allOpen ? 'Collapse all' : 'Expand all'} position="bottom">
+                    <Tooltip label={allOpen ? 'Collapse' : 'Expand'} position="top">
                       <Button
                         variant="tertiary"
                         intent="neutral"
@@ -324,10 +417,12 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS }: ActionLogTabProps =
                   </div>
                 </th>
                 {shownCols.map(k => (
-                  <TableHeaderCell key={k} className={k === 'assignee' ? styles.assigneeCol : k === 'due' ? styles.dueCol : undefined}>
+                  <TableHeaderCell key={k} className={k === 'status' ? undefined : styles.extraCol}>
                     {COLUMN_LABEL[k]}
                   </TableHeaderCell>
                 ))}
+                {/* Trailing cell: room for the columns button, so rows run to the table's right edge. */}
+                <th className={styles.trailTh} aria-hidden="true" />
               </tr>
             </thead>
             {visible.length > 0 && (
@@ -336,7 +431,7 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS }: ActionLogTabProps =
                   const isOpen = open.has(g.id)
                   return [
                     <tr key={g.id} className={styles.groupRow}>
-                      <td colSpan={1 + shownCols.length} className={styles.groupTd}>
+                      <td colSpan={2 + shownCols.length} className={styles.groupTd}>
                         <button
                           type="button"
                           className={styles.groupBtn}
@@ -365,12 +460,33 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS }: ActionLogTabProps =
                               key={k}
                               name={lead.name}
                               src={lead.photo ? avatarUrl(lead.id) : undefined}
-                              className={styles.assigneeCol}
+                              className={styles.extraCol}
                               extra={a.assignees.length > 1 ? a.assignees.length - 1 : undefined}
                             />
+                          ) : k === 'createdBy' ? (
+                            <TableAvatarCell
+                              key={k}
+                              name={userById(a.createdBy).name}
+                              src={userById(a.createdBy).photo ? avatarUrl(a.createdBy) : undefined}
+                              className={styles.extraCol}
+                            />
+                          ) : k === 'due' ? (
+                            <TableCell key={k} error={a.status === 'Overdue'} className={styles.extraCol}>{formatDue(a.due)}</TableCell>
                           ) : (
-                            <TableCell key={k} error={a.status === 'Overdue'} className={styles.dueCol}>{formatDue(a.due)}</TableCell>
+                            <TableCell key={k} className={styles.extraCol}>
+                              {k === 'createdOn' ? formatDue(a.createdOn) : a.completedOn ? formatDue(a.completedOn) : '–'}
+                            </TableCell>
                           ))}
+                          {/* Row-hover "…" menu, in the trailing cell. */}
+                          <td className={styles.trailTd} onClick={e => e.stopPropagation()}>
+                            <ActionMenu
+                              className={styles.rowActions}
+                              size="m"
+                              tooltip="More"
+                              ariaLabel={`More options for ${a.title}`}
+                              items={[{ key: 'delete', label: 'Delete', icon: trashSvg, danger: true, onSelect: () => deleteItem(a.id) }]}
+                            />
+                          </td>
                           {/* Phone: status • assignee under the title (replaces the columns). */}
                           <td className={[styles.metaCell, a.status === 'Overdue' ? styles.metaOverdue : ''].filter(Boolean).join(' ')}>
                             {a.status}<span className={styles.dot} aria-hidden="true" />{lead.name}{a.assignees.length > 1 ? ` +${a.assignees.length - 1}` : ''}
@@ -402,6 +518,7 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS }: ActionLogTabProps =
               />
             )
           )}
+        </div>
         </div>
       </div>
 

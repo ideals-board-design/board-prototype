@@ -39,7 +39,7 @@ import { AddLinkModal } from './AddLinkModal'
 import { DocumentRequestDrawer, submittedAttachment, type DocRequestData } from './DocumentRequestDrawer'
 /* Board book: Version 2 of the board-book test versions.(one top bar). */
 import BoardBookReadingViewer from '../test-versions/board-book-page-nav/BoardBookReadingViewer'
-import { MinutesTab } from './MinutesTab'
+import { MinutesTab, type MinutesStatus } from './MinutesTab'
 import { ActionLogTab } from './ActionLogTab'
 import { ToastContainer, type ToastContainerHandle } from '../components/ToastContainer/ToastContainer'
 import { functional }  from '../icons/functional'
@@ -128,7 +128,7 @@ const TABS: TabItem[] = [
   { id: 'agenda',     label: 'Agenda',     icon: draftCircleSvg },
   { id: 'board-book', label: 'Board book', icon: draftCircleSvg },
   { id: 'tasks',      label: 'Action log' },
-  { id: 'minutes',    label: 'Minutes' },
+  { id: 'minutes',    label: 'Minutes',    icon: draftCircleSvg },
 ]
 
 const PAST_MEETINGS: DropdownSelectableOption[] = [
@@ -2647,6 +2647,8 @@ export default function MeetingPage() {
   const [navItem,   setNavItem]   = useState<NavMenuItemKey>('meetings')
   const [workspace, setWorkspace] = useState('star')
   const [activeTab, setActiveTab] = useState<MeetingTab>('agenda')
+  /* Minutes share/approve state — lives here so the tab's status icon follows it. */
+  const [minutesStatus, setMinutesStatus] = useState<MinutesStatus>('draft')
   /* Document opened from an attachment — shown in the Board book tab. */
   const [boardBookDoc, setBoardBookDoc] = useState<string | null>(null)
 
@@ -2723,7 +2725,7 @@ export default function MeetingPage() {
         />
 
         <Tabs
-          tabs={TABS}
+          tabs={TABS.map(t => (t.id === 'minutes' && minutesStatus === 'approved' ? { ...t, icon: checkCircleSvg } : t))}
           value={activeTab}
           onChange={id => setActiveTab(id as MeetingTab)}
           className={styles.tabsRoot}
@@ -2736,7 +2738,7 @@ export default function MeetingPage() {
             <BoardBookReadingViewer toolsIn="single" borderlessDocSelect railTools initialDocName={boardBookDoc} />
           )}
           {activeTab === 'tasks' && <ActionLogTab />}
-          {activeTab === 'minutes' && <MinutesTab />}
+          {activeTab === 'minutes' && <MinutesTab initialStatus={minutesStatus} onStatusChange={setMinutesStatus} />}
         </div>
       </main>
 

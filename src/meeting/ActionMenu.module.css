@@ -37,8 +37,9 @@
 .item:active { background: var(--color-bg-hover-fill-strong); }
 
 .itemDanger { color: var(--color-text-error); }
-.itemDanger:hover  { background: var(--transparent-red-700-10); }
-.itemDanger:active { background: var(--transparent-red-700-20); }
+.item.itemDanger:hover,
+.item.itemDanger:focus-visible { background: var(--red-50); }
+.item.itemDanger:active        { background: var(--red-100); }
 
 .icon {
   display: flex;

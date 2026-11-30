@@ -50,6 +50,9 @@ export interface DropdownItemAvatar {
 export interface DropdownSelectableOption {
   value:          string
   label:          string
+  /** Custom content shown in the droplist item in place of the text label (e.g. a status badge).
+   *  `label` is still used for the trigger text, search and aria. */
+  labelNode?:     ReactNode
   /** Icon rendered on the left inside the droplist item (20×20) */
   icon?:          ReactNode
   /** Avatar rendered on the left — user/group/org style (24×24, mutually exclusive with icon) */
@@ -939,7 +942,7 @@ export function Dropdown({
                 )}
                 {opt.avatar && <ItemAvatar avatar={opt.avatar} />}
                 <span className={styles.itemLabel}>
-                  {opt.label}
+                  {opt.labelNode ?? opt.label}
                   {opt.sublistLabel && (
                     <span className={styles.itemLabelInlineSecondary}>{opt.sublistLabel}</span>
                   )}

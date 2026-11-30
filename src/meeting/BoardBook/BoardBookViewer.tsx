@@ -703,7 +703,7 @@ function TocItem({ book, item, currentDocId, onSelectItem, onSelectDoc, onAskAi 
             {expanded || !isLong ? fullDesc : truncate(desc, 120)}
             {isLong && (
               <button type="button" className={styles.showMore} onClick={() => setExpanded(e => !e)}>
-                {expanded ? ' Show less' : '…Show more'}
+                {expanded ? ' Show less' : 'Show more'}
               </button>
             )}
           </p>

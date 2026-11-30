@@ -30,16 +30,36 @@
   flex-shrink: 0;
 }
 
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-16);
+  flex-shrink: 0;
+}
+
+/* Default: labelled Request / Export. Short (pane < 961px): square icon-only buttons. */
+.actions .shortOnly { display: none; }
+
 .filters {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--space-16);
   min-width: 0;
 }
 
 .filter {
   width: 240px;
+}
+
+/* Filter arrows flip instantly — no rotate animation. */
+.filter [class*="chevron"] { transition: none; }
+
+.filterDroplist {
+  /* Figma: the status and assignee lists are wider than their triggers (360px). */
+  min-width: 360px;
+  max-width: calc(100vw - var(--space-32));
 }
 
 .filtersInline {
@@ -72,14 +92,60 @@
 
 /* ── Table ─────────────────────────────────────────────────── */
 
+/* Frame holds the scroller (and the edge-shadow overlays) so they stay put while it scrolls. */
+.scrollFrame {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  /* Side margins (not padding): the table clips at 24px from each edge, as in the design. */
+  margin: 0 var(--space-24);
+}
+
 .tableScroll {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
   overflow: auto;
-  padding: 0 var(--space-24) var(--space-24);
+  padding: 0 0 var(--space-24);
 }
+
+/* Test version — sticky horizontal scrollbar: always-visible track pinned to the pane bottom. */
+/* scrollbar-color would disable the ::-webkit-scrollbar styling (and bring back overlay bars), so Firefox only. */
+@supports not selector(::-webkit-scrollbar) {
+  .alwaysScrollbar { scrollbar-color: var(--stone-500) var(--stone-300); }
+}
+.alwaysScrollbar::-webkit-scrollbar { height: var(--space-12); width: var(--space-12); }
+.alwaysScrollbar::-webkit-scrollbar-track { background: var(--stone-300); border-radius: var(--radius-lg); }
+.alwaysScrollbar::-webkit-scrollbar-thumb { background: var(--stone-500); border-radius: var(--radius-lg); }
+.alwaysScrollbar::-webkit-scrollbar-thumb:hover { background: var(--stone-600); }
+
+/* Test version — scroll buttons: the native bar is hidden, the ← → buttons drive the scroll. */
+.hiddenScrollbar { scrollbar-width: none; }
+.hiddenScrollbar::-webkit-scrollbar { display: none; }
+/* Arrows sit next to the table settings (columns) button in the header row — 2px apart, as all tertiary icon buttons. */
+.headerTools { display: flex; align-items: center; gap: var(--space-2); background: var(--stone-200); border-radius: var(--radius-sm); }
+.table.trailWide { --w-trail: calc(var(--space-48) + var(--space-48) + var(--space-32)); }
+
+/* Test version — edge shadow: a soft gradient shows there is more to scroll in that direction. */
+.shadowFrame::before,
+.shadowFrame::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: var(--space-24);
+  width: var(--space-24);
+  z-index: 6;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.shadowFrame::before { left: 0;  background: linear-gradient(to right, var(--transparent-stone-1000-60), transparent); }
+.shadowFrame::after  { right: 0; background: linear-gradient(to left,  var(--transparent-stone-1000-60), transparent); }
+.shadowRight::after { opacity: 0.2; }
+.shadowLeft::before { opacity: 0.2; }
 
 .table {
   width: 100%;
@@ -89,11 +155,17 @@
   table-layout: fixed;
   /* Name column floor + every shown column's width → below this, scroll. */
   --w-name: 320px; --w-status: 0px; --w-assignee: 0px; --w-due: 0px;
-  min-width: calc(var(--w-name) + var(--w-status) + var(--w-assignee) + var(--w-due));
+  --w-created-by: 0px; --w-created-on: 0px; --w-completed-on: 0px;
+  --w-trail: var(--space-48);
+  min-width: calc(var(--w-name) + var(--w-status) + var(--w-assignee) + var(--w-due)
+    + var(--w-created-by) + var(--w-created-on) + var(--w-completed-on) + var(--w-trail));
 }
-.hasStatus   { --w-status: 168px; }
-.hasAssignee { --w-assignee: 200px; }
-.hasDue      { --w-due: 144px; }
+.hasStatus      { --w-status: 168px; }
+.hasAssignee    { --w-assignee: 200px; }
+.hasDue         { --w-due: 144px; }
+.hasCreatedBy   { --w-created-by: 200px; }
+.hasCreatedOn   { --w-created-on: 144px; }
+.hasCompletedOn { --w-completed-on: 144px; }
 
 /* First column stays put while the rest scrolls sideways. */
 .table th:first-child,
@@ -103,18 +175,32 @@
 .colStatus   { width: 168px; }
 .colAssignee { width: 200px; }
 .colDue      { width: 144px; }
+.colCreatedBy   { width: 200px; }
+.colCreatedOn   { width: 144px; }
+.colCompletedOn { width: 144px; }
+.colTrail       { width: var(--w-trail); }
+.trailTh        { padding: 0; }
+.row td.trailTd { position: sticky; right: 0; z-index: 1; background: inherit; padding: 0; text-align: center; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+/* Hidden until the row is hovered or the menu button has focus. */
+.rowActions { opacity: 0; }
+.row:hover .rowActions, .rowActions:focus-within { opacity: 1; }
 
 .table thead tr { background: var(--stone-200); }
+/* Header row stays pinned while the rows scroll under it. */
+.table thead th { position: sticky; top: 0; z-index: 3; background: var(--stone-200); }
+.table thead th:first-child { z-index: 4; }
 /* Columns menu trigger sits at the right end of the header row. */
 .tableWrap { position: relative; min-width: fit-content; }
 /* Zero-height sticky anchor keeps the button in view while the table scrolls. */
 .columnsAnchor {
   position: sticky;
-  right: var(--space-24);
-  z-index: 2;
+  top: 0;
+  right: 0;
+  z-index: 5;
   height: 0;
   /* Narrower than its parent, or sticky has no room to move. */
   width: fit-content;
+  /* At the scroll end it lands in the table's trailing cell, after the last column. */
   margin-left: auto;
 }
 .columnsBtn {
@@ -168,6 +254,8 @@
   /* Pinned to the visible pane while the table scrolls sideways. */
   position: sticky;
   left: 0;
+  /* Visible pane = 24px margins + the 48px gutter after the last column; narrower than that
+     and the pinned button gets pushed left at the scroll end. */
   width: min(100%, calc(100cqw - var(--space-48)));
   min-height: var(--size-l);
   padding: 0 var(--space-16) 0 var(--space-16);
@@ -179,8 +267,10 @@
   font-family: var(--font-family);
 }
 
-/* Hover — Figma Meetings 33572:404697 (hover-background fill) */
-.groupBtn:hover { background: var(--color-bg-hover); }
+/* Hover — the whole meeting row takes the hover fill (Figma Meetings 33630:190697). */
+@media (hover: hover) {
+  .groupRow:hover .groupTd { background: var(--color-bg-hover); }
+}
 
 .groupBtn:focus-visible { outline: 2px solid var(--color-brand); outline-offset: -2px; }
 
@@ -233,8 +323,15 @@
 
 /* ── Responsive columns — Tasks pattern: the last columns drop out first ──
    Widths are the pane's, so opening the drawer collapses columns too. */
+/* Short toolbar (Figma): icon-only actions, 198px filters, still inline. */
+@container (max-width: 960px) {
+  .actions .defaultOnly { display: none; }
+  .actions .shortOnly { display: inline-flex; }
+  .filter { width: 198px; }
+}
+
 /* Filters collapse into one button when the pane can't fit them inline. */
-@container (max-width: 799px) {
+@container (max-width: 730px) {
   .filtersInline { display: none; }
   .filtersBtn { display: inline-flex; }
 }
@@ -247,13 +344,14 @@
   .toolbar { padding: var(--space-16); }
   .filters { flex: 1; gap: var(--space-8); }
   .clearBtn { display: none; }
-  .tableScroll { padding: 0; }
+  .tableScroll { margin: 0; padding: 0; }
+  .tableWrap { padding: 0; }
   .table, .table tbody, .table tr, .table td { display: block; }
   .table thead, .table colgroup { display: none; }
   .columnsBtn { display: none; }
   .table { min-width: 0; }
   .table .row td:first-child { position: static; }
-  .table td.assigneeCol, .table td.dueCol { display: none; }
+  .table td.extraCol, .table td.trailTd { display: none; }
   .groupTd, .groupBtn { border-radius: 0; }
   .groupBtn { padding-inline: var(--space-16); }
   .row { display: flex; flex-wrap: wrap; align-items: center; padding: var(--space-8) var(--space-16); }

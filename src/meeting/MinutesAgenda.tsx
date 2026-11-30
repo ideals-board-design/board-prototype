@@ -5,7 +5,7 @@
    Read-only list of the meeting's agenda items, the reference the secretary
    writes the minutes against. Each item: number + title, presenter avatars and
    a "⋯" menu; time range, duration and purpose tag; then optional
-   Description (clamped to 2 lines with "…Show more"), Draft actions,
+   Description (clamped to 2 lines with "Show more"), Draft actions,
    Motions (status badge, title, "Manage motion" + "Copy results") and
    attachments. "Manage motion" and the item menu's "Add motion" open
    MotionDrawer (Figma 18636-58546 "Voting"), which runs the whole vote.
@@ -40,6 +40,8 @@ const downloadSvg = icon(actions, 'download-alt')
 const eyeSvg      = icon(actions, 'eye-opened')
 const closeSvg    = icon(actions, 'multiply')
 const checkSvg    = icon(condition, 'check')
+const editSvg     = icon(actions, 'edit-alt')
+const trashSvg    = icon(actions, 'trash-alt')
 
 const Icon = ({ svg }: { svg: string }) => (
   <span style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: svg }} />
@@ -163,7 +165,7 @@ const formatSvg = (f: Format) =>
 
 /* --------------------------------------------------------------- pieces */
 
-/** Description clamped to 2 lines; "…Show more" appears only when it overflows. */
+/** Description clamped to 2 lines; "Show more" appears only when it overflows. */
 function Description({ text }: { text: string }) {
   const ref = useRef<HTMLParagraphElement>(null)
   const [expanded, setExpanded] = useState(false)
@@ -193,7 +195,7 @@ function Description({ text }: { text: string }) {
         </p>
         {!expanded && overflows && (
           <button type="button" className={[styles.link, styles.moreLink].join(' ')} onClick={() => setExpanded(true)}>
-            …Show more
+            Show more
           </button>
         )}
       </div>
@@ -254,89 +256,70 @@ function AttachmentRow({ file, onNotify }: { file: Attachment; onNotify: (m: str
   )
 }
 
-/** Inline "Add draft action" row (Figma Draft actions: input empty / with text):
- *  text field + Cancel (×) + Create draft (✓), as in Figma Draft actions. Saved drafts keep a single ×. Enter creates, Esc cancels. The
- *  row closes once a draft is created. */
-function DraftInput({ onCreate, onCancel }: { onCreate: (text: string) => void; onCancel: () => void }) {
-  const [text, setText] = useState('')
-  const trimmed = text.trim()
+/** Draft action in edit mode (Figma Draft actions 12970-221039, "Draft action / State=Edit"):
+ *  text field (S) + 16 gap + Save (✓, primary S) and Cancel (×, secondary S) 8 apart.
+ *  Used both to add a draft ("Input empty / with text") and to edit a saved one. Enter saves, Esc cancels.
+ *  Saving needs text; when editing it also needs a change. */
+function DraftEditor({ initial = '', placeholder, label, saveLabel, onSave, onCancel }: {
+  initial?: string
+  placeholder?: string
+  label: string
+  saveLabel: string
+  onSave: (text: string) => void
+  onCancel: () => void
+}) {
+  const [value, setValue] = useState(initial)
+  const trimmed = value.trim()
+  const canSave = trimmed !== '' && trimmed !== initial.trim()
 
-  const create = () => {
-    if (!trimmed) return
-    onCreate(trimmed)
-  }
+  const save = () => { if (canSave) onSave(trimmed) }
 
   return (
-    <div className={styles.draftInput}>
+    <div className={styles.draftEdit}>
       <TextField
         size="s"
         className={styles.draftField}
-        placeholder="Add new draft action"
-        aria-label="New draft action"
-        value={text}
+        placeholder={placeholder}
+        aria-label={label}
+        value={value}
         autoFocus
-        onChange={e => setText(e.target.value)}
+        onFocus={e => { const n = e.currentTarget.value.length; e.currentTarget.setSelectionRange(n, n) }}
+        onChange={e => setValue(e.target.value)}
         onKeyDown={e => {
-          if (e.key === 'Enter') { e.preventDefault(); create() }
+          if (e.key === 'Enter') { e.preventDefault(); save() }
           if (e.key === 'Escape') onCancel()
         }}
       />
-      <Tooltip label="Cancel" position="top">
-        <Button variant="secondary" intent="neutral" size="s" iconOnly={<Icon svg={closeSvg} />} onClick={onCancel} aria-label="Cancel" />
-      </Tooltip>
-      <Tooltip label="Create draft" position="top">
-        <Button size="s" iconOnly={<Icon svg={checkSvg} />} onClick={create} disabled={!trimmed} aria-label="Create draft" />
-      </Tooltip>
+      <div className={styles.draftButtons}>
+        <Tooltip label={saveLabel} position="top">
+          <Button size="s" iconOnly={<Icon svg={checkSvg} />} onClick={save} disabled={!canSave} aria-label={saveLabel} />
+        </Tooltip>
+        <Tooltip label="Cancel" position="top">
+          <Button variant="secondary" intent="neutral" size="s" iconOnly={<Icon svg={closeSvg} />} onClick={onCancel} aria-label="Cancel" />
+        </Tooltip>
+      </div>
     </div>
   )
 }
 
-/** Saved draft row (Figma Draft actions: One added, editing). Clean row shows a single × (remove).
- *  Once the text is changed, ✓ Save appears and × turns into Cancel (reverts). Enter saves, Esc reverts. */
-function DraftRow({ text, index, onSave, onRemove }: {
-  text: string
-  index: number
-  onSave: (text: string) => void
-  onRemove: () => void
-}) {
-  const [value, setValue] = useState(text)
-  const trimmed = value.trim()
-  const dirty = trimmed !== text
-
-  const save = () => {
-    if (!trimmed || !dirty) return
-    onSave(trimmed)
-    setValue(trimmed)
-  }
-  const revert = () => setValue(text)
-
+/** Saved draft action in view mode (Figma "Draft action / State=View"): the text
+ *  (15px, wraps) + a contextual "⋯" button (More) with Edit / Delete. */
+function DraftView({ text, onEdit, onDelete }: { text: string; onEdit: () => void; onDelete: () => void }) {
   return (
-    <li className={styles.draftInput}>
-      <TextField
-        size="s"
-        className={styles.draftField}
-        aria-label={`Draft action ${index + 1}`}
-        value={value}
-        onChange={e => setValue(e.target.value)}
-        onKeyDown={e => {
-          if (e.key === 'Enter') { e.preventDefault(); save() }
-          if (e.key === 'Escape') revert()
-        }}
+    <>
+      <span className={styles.draftText}>{text}</span>
+      <ActionMenu
+        className={styles.draftMenu}
+        size="m"
+        align="right"
+        ariaLabel="More"
+        tooltip="More"
+        items={[
+          { key: 'edit', label: 'Edit', icon: editSvg, onSelect: onEdit },
+          { key: 'delete', label: 'Delete', icon: trashSvg, onSelect: onDelete },
+        ]}
       />
-      {dirty && (
-        <Tooltip label="Save changes" position="top">
-          <Button size="s" iconOnly={<Icon svg={checkSvg} />} onClick={save} disabled={!trimmed} aria-label="Save changes" />
-        </Tooltip>
-      )}
-      <Tooltip label={dirty ? 'Cancel' : 'Remove draft action'} position="top">
-        <Button
-          variant="secondary" intent="neutral" size="s"
-          iconOnly={<Icon svg={closeSvg} />}
-          onClick={dirty ? revert : onRemove}
-          aria-label={dirty ? 'Cancel changes' : `Remove draft action ${index + 1}`}
-        />
-      </Tooltip>
-    </li>
+    </>
   )
 }
 
@@ -346,10 +329,12 @@ export function MinutesAgenda({ onNotify }: { onNotify: (message: string) => voi
   const [items, setItems] = useState(ITEMS)
   /* Item whose inline "Add draft action" input is open. */
   const [addingDraftFor, setAddingDraftFor] = useState<string | null>(null)
+  /* Saved draft being edited inline (one at a time). */
+  const [editingDraft, setEditingDraft] = useState<{ itemId: string; index: number } | null>(null)
 
   const addDraft = (itemId: string, text: string) => {
     setItems(prev => prev.map(it => (it.id === itemId ? { ...it, draftActions: [...(it.draftActions ?? []), text] } : it)))
-    onNotify('Draft action created')
+    onNotify('Draft action saved')
   }
 
   const editDraft = (itemId: string, index: number, text: string) => {
@@ -416,7 +401,7 @@ export function MinutesAgenda({ onNotify }: { onNotify: (message: string) => voi
                   ariaLabel={`Actions for ${item.title}`}
                   items={[
                     { key: 'motion', label: 'Add motion', icon: thumbSvg, onSelect: () => setEditing({ itemId: item.id, motion: newMotion(), isNew: true }) },
-                    { key: 'draft', label: 'Add draft action', icon: tasksSvg, onSelect: () => setAddingDraftFor(item.id) },
+                    { key: 'draft', label: 'Add draft action', icon: tasksSvg, onSelect: () => { setEditingDraft(null); setAddingDraftFor(item.id) } },
                   ]}
                 />
               </div>
@@ -442,20 +427,36 @@ export function MinutesAgenda({ onNotify }: { onNotify: (message: string) => voi
                 <h4 className={styles.blockLabel}>Draft actions</h4>
                 {item.draftActions && item.draftActions.length > 0 && (
                   <ul className={styles.drafts}>
-                    {item.draftActions.map((a, di) => (
-                      <DraftRow
-                        key={`${di}-${a}`}
-                        text={a}
-                        index={di}
-                        onSave={t => editDraft(item.id, di, t)}
-                        onRemove={() => removeDraft(item.id, di)}
-                      />
-                    ))}
+                    {item.draftActions.map((a, di) => {
+                      const isEditing = editingDraft?.itemId === item.id && editingDraft.index === di
+                      return (
+                        <li key={`${di}-${a}`} className={isEditing ? styles.draftEditItem : styles.draftView}>
+                          {isEditing ? (
+                            <DraftEditor
+                              initial={a}
+                              label={`Draft action ${di + 1}`}
+                              saveLabel="Save changes"
+                              onSave={t => { editDraft(item.id, di, t); setEditingDraft(null) }}
+                              onCancel={() => setEditingDraft(null)}
+                            />
+                          ) : (
+                            <DraftView
+                              text={a}
+                              onEdit={() => { setAddingDraftFor(null); setEditingDraft({ itemId: item.id, index: di }) }}
+                              onDelete={() => removeDraft(item.id, di)}
+                            />
+                          )}
+                        </li>
+                      )
+                    })}
                   </ul>
                 )}
                 {addingDraftFor === item.id && (
-                  <DraftInput
-                    onCreate={text => { addDraft(item.id, text); setAddingDraftFor(null) }}
+                  <DraftEditor
+                    placeholder="Add new draft action"
+                    label="New draft action"
+                    saveLabel="Create draft"
+                    onSave={text => { addDraft(item.id, text); setAddingDraftFor(null) }}
                     onCancel={() => setAddingDraftFor(null)}
                   />
                 )}

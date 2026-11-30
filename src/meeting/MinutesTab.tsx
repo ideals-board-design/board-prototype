@@ -38,9 +38,12 @@ import type { ToastContainerHandle } from '../components/ToastContainer/ToastCon
 import { arrows } from '../icons/arrows'
 import { actions } from '../icons/actions'
 import { condition } from '../icons/condition'
-import { editor } from '../icons/editor'
 import { functional } from '../icons/functional'
 import { MinutesAgenda } from './MinutesAgenda'
+import { ActionMenu, type ActionMenuItem } from './ActionMenu'
+import { files } from '../icons/files'
+import { ApproveModal, ApprovedLine, PdfToolbar, ShareModal, SharedLine } from './MinutesShare'
+import { EditorToolbar } from './editor/EditorToolbar'
 import { CopyButton, HoverBar, Icon, scrollIntoCentre, smoothScrollTo, writeClipboard } from './minutesControls'
 import { TranscriptPane, type TranscriptStatus } from './TranscriptPane'
 import { TRANSCRIPTS, transcriptText } from './transcriptData'
@@ -56,14 +59,15 @@ const chevronSvg   = arrows.find(i => i.name === 'angle-down-big')!.svg
 const checkCircleSvg = condition.find(i => i.name === 'check-circle')!.svg
 const closeCircleSvg = actions.find(i => i.name === 'close')!.svg
 
-const undoSvg      = arrows.find(i => i.name === 'undo')!.svg
-const redoSvg      = arrows.find(i => i.name === 'redo')!.svg
-const boldSvg      = editor.find(i => i.name === 'bold')!.svg
-const italicSvg    = editor.find(i => i.name === 'italic')!.svg
-const underlineSvg = editor.find(i => i.name === 'underline')!.svg
-const indentSvg    = editor.find(i => i.name === 'left-indent')!.svg
-const sidebarSvg   = actions.find(i => i.name === 'sidebar-opened')!.svg
 const moreSvg      = functional.find(i => i.name === 'ellipsis-h')!.svg
+
+/* Footer "…" menu (Figma Share minutes → Hover) */
+const templateSvg = files.find(i => i.name === 'file-signature')!.svg
+const uploadSvg   = actions.find(i => i.name === 'upload-alt')!.svg
+const previewSvg  = actions.find(i => i.name === 'eye-opened')!.svg
+const exportSvg   = files.find(i => i.name === 'file-export')!.svg
+
+export type MinutesStatus = 'draft' | 'shared' | 'approved'
 
 /* Resizable left pane (Figma 13202-77526): drag the divider between 460 and 640px. */
 const PANE_MIN = 460
@@ -253,10 +257,49 @@ function ParaBox({ para, timecode, onTime }: { para: Paragraph; timecode: string
   )
 }
 
+/* Minutes document content. Created once at module level so re-renders of
+   MinutesTab never touch the contentEditable DOM the user is editing. */
+const DOC_CONTENT = (
+  <>
+    <h1 className={styles.docTitle}>Board of Directors / March 2024</h1>
+    <p className={styles.docCenter}>27 March 2024, 11:00 - 15:00, 4hr, (UTC-5) New York, NY</p>
+    <p className={styles.docCenter}>1535 Broadway, New York, NY, 10036, USA</p>
+    <p className={styles.docCenter}>Meeting held via Zoom</p>
+
+    <h2 className={styles.docSection}>Present:</h2>
+    {/* Name – role pairs: a borderless table, not a bulleted list, so the
+        toolbar's Bullet list button doesn't treat it as one. */}
+    <table className={styles.docList}>
+      <tbody>
+        {PRESENT.map(([name, role]) => (
+          <tr key={name}>
+            <td className={styles.docName}>{name}</td>
+            <td className={styles.docDash}>–</td>
+            <td className={styles.docRole}>{role}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+
+    <h2 className={styles.docSection}>Apologies:</h2>
+    <p className={styles.para}>N/A</p>
+
+    <h2 className={styles.docSection}>In attendance:</h2>
+    <p className={styles.para}>&nbsp;</p>
+  </>
+)
+
 /* --------------------------------------------------------------- component */
 
-export function MinutesTab() {
+export function MinutesTab({ initialStatus = 'draft', onStatusChange }: { initialStatus?: MinutesStatus; onStatusChange?: (s: MinutesStatus) => void } = {}) {
   const [segment, setSegment] = useState<string | number>('ai-minutes')
+
+  /* Share → Approve flow (Figma Share minutes 12970-220480, Approve minutes 12970-220814). */
+  const [status, setStatusState] = useState<MinutesStatus>(initialStatus)
+  const [modal, setModal] = useState<'share' | 'approve' | 'edit-approval' | null>(null)
+  const [sharedAt, setSharedAt] = useState(() => Date.now())
+  const [approval, setApproval] = useState<{ date: Date; approverId: string }>({ date: new Date(), approverId: 'olivia' })
+  const setStatus = (next: MinutesStatus) => { setStatusState(next); onStatusChange?.(next) }
   const [bannerOpen, setBannerOpen] = useState(true)
   const [outlineExpanded, setOutlineExpanded] = useState(false)
 
@@ -273,6 +316,9 @@ export function MinutesTab() {
   /* "current" highlighted item. -1 = nothing highlighted yet (initial state). */
   const [current, setCurrent] = useState(-1)
 
+  /* Editor toolbar's first button shows / hides the left contents panel. */
+  const [contentsOpen, setContentsOpen] = useState(true)
+  const docRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const stickyRef = useRef<HTMLDivElement>(null)
   const blockRefs = useRef<Record<number, HTMLElement | null>>({})
@@ -337,6 +383,32 @@ export function MinutesTab() {
   const [aiDeleted, setAiDeleted] = useState(false)
   const [transcriptStatus, setTranscriptStatus] = useState<TranscriptStatus>('ready')
   const [confirm, setConfirm] = useState<'ai' | 'transcript' | null>(null)
+
+  const proto = (message: string) => toastRef.current?.add({ state: 'info', message })
+  const share = () => {
+    setModal(null)
+    setSharedAt(Date.now())
+    setStatus('shared')
+    toastRef.current?.add({ state: 'success', message: 'Minutes shared' })
+  }
+  const approve = (date: Date, approverId: string) => {
+    const editing = modal === 'edit-approval'
+    setModal(null)
+    setApproval({ date, approverId })
+    setStatus('approved')
+    toastRef.current?.add({ state: 'success', message: editing ? 'Approval info saved' : 'Minutes marked as approved' })
+  }
+  const unshare = () => {
+    setStatus('draft')
+    toastRef.current?.add({ state: 'info', message: 'Minutes unshared' })
+  }
+  const footerMenu: ActionMenuItem[] = [
+    { key: 'template', label: 'Apply template',                icon: templateSvg, onSelect: () => proto('Apply template — not part of this prototype') },
+    { key: 'upload',   label: 'Upload and share external file', icon: uploadSvg,   onSelect: () => proto('Upload and share external file — not part of this prototype') },
+    { key: 'preview',  label: 'Preview',                       icon: previewSvg,  onSelect: () => proto('Preview — not part of this prototype') },
+    { key: 'pdf',      label: 'Export as Pdf',                 icon: exportSvg,   onSelect: () => proto('Exporting as PDF…') },
+    { key: 'docx',     label: 'Export as Docx',                icon: exportSvg,   onSelect: () => proto('Exporting as DOCX…') },
+  ]
 
   const deleteAi = () => {
     setConfirm(null)
@@ -421,7 +493,7 @@ export function MinutesTab() {
   return (
     <div className={[styles.minutesTab, resizing ? styles.minutesTabResizing : ''].join(' ')}>
       {/* -------------------------------------------------- left: AI minutes */}
-      <section className={styles.leftPane} style={{ '--pane-width': `${paneWidth}px` } as React.CSSProperties}>
+      <section className={styles.leftPane} hidden={!contentsOpen} style={{ '--pane-width': `${paneWidth}px` } as React.CSSProperties}>
         <div className={styles.segmentHeader}>
           <SegmentControl items={SEGMENTS} value={segment} onChange={setSegment} size="s" className={styles.segment} />
         </div>
@@ -650,50 +722,78 @@ export function MinutesTab() {
 
       {/* ------------------------------------------------- right: document */}
       <section className={styles.rightPane}>
-        <div className={styles.toolbar}>
-          <button type="button" className={styles.toolBtn} aria-label="Toggle sidebar"><Icon svg={sidebarSvg} /></button>
-          <span className={styles.toolDivider} />
-          <button type="button" className={styles.toolBtn} aria-label="Undo"><Icon svg={undoSvg} /></button>
-          <button type="button" className={styles.toolBtn} aria-label="Redo"><Icon svg={redoSvg} /></button>
-          <span className={styles.toolDivider} />
-          <button type="button" className={styles.toolBtn} aria-label="Bold"><Icon svg={boldSvg} /></button>
-          <button type="button" className={styles.toolBtn} aria-label="Italic"><Icon svg={italicSvg} /></button>
-          <button type="button" className={styles.toolBtn} aria-label="Underline"><Icon svg={underlineSvg} /></button>
-          <span className={styles.toolDivider} />
-          <div className={styles.toolSelect}>Arial <span className={styles.toolSelectChevron}><Icon svg={chevronSvg} /></span></div>
-          <div className={styles.toolSelect}>13pt <span className={styles.toolSelectChevron}><Icon svg={chevronSvg} /></span></div>
-          <span className={styles.toolDivider} />
-          <button type="button" className={styles.toolBtn} aria-label="Outdent"><Icon svg={indentSvg} /></button>
-          <button type="button" className={[styles.toolBtn, styles.toolBtnFlip].join(' ')} aria-label="Indent"><Icon svg={indentSvg} /></button>
-          <button type="button" className={styles.toolBtn} aria-label="More"><Icon svg={moreSvg} /></button>
-        </div>
+        {status === 'draft' ? (
+          <EditorToolbar
+            docRef={docRef}
+            contentsOpen={contentsOpen}
+            onToggleContents={() => setContentsOpen(o => !o)}
+          />
+        ) : (
+          <PdfToolbar onDownload={() => proto('Downloading minutes…')} />
+        )}
 
         <div className={styles.docScroll}>
-          <div className={styles.doc}>
-            <h1 className={styles.docTitle}>Board of Directors / March 2024</h1>
-            <p className={styles.docCenter}>27 March 2024, 11:00 - 15:00, 4hr, (UTC-5) New York, NY</p>
-            <p className={styles.docCenter}>1535 Broadway, New York, NY, 10036, USA</p>
-            <p className={styles.docCenter}>Meeting held via Zoom</p>
-
-            <h2 className={styles.docSection}>Present:</h2>
-            <ul className={styles.docList}>
-              {PRESENT.map(([name, role]) => (
-                <li key={name} className={styles.docListRow}>
-                  <span className={styles.docName}>{name}</span>
-                  <span className={styles.docDash}>–</span>
-                  <span className={styles.docRole}>{role}</span>
-                </li>
-              ))}
-            </ul>
-
-            <h2 className={styles.docSection}>Apologies:</h2>
-            <p className={styles.para}>N/A</p>
-
-            <h2 className={styles.docSection}>In attendance:</h2>
-            <p className={styles.para}>&nbsp;</p>
+          <div
+            ref={docRef}
+            className={styles.doc}
+            contentEditable={status === 'draft'}
+            suppressContentEditableWarning
+            spellCheck={status === 'draft'}
+            role={status === 'draft' ? 'textbox' : undefined}
+            aria-multiline={status === 'draft' ? true : undefined}
+            aria-label="Meeting minutes document"
+          >
+            {DOC_CONTENT}
           </div>
         </div>
+
+        {status === 'draft' && (
+          <div className={styles.docFooter}>
+            <div className={styles.docFooterLeft}>
+              <Button variant="primary" size="m" onClick={() => setModal('share')}>Share</Button>
+              <ActionMenu
+                items={footerMenu}
+                trigger="button"
+                iconOnlyTrigger
+                triggerIcon={moreSvg}
+                triggerLabel="More actions"
+                align="left"
+                placement="top"
+              />
+            </div>
+            <Button variant="secondary" intent="danger" size="m" onClick={() => proto('Minutes reset')}>Reset</Button>
+          </div>
+        )}
+        {status === 'shared' && (
+          <>
+            <SharedLine minutesAgo={Math.floor((Date.now() - sharedAt) / 60000)} />
+            <div className={styles.docFooter}>
+              <Button variant="primary" size="m" onClick={() => setModal('approve')}>Mark as approved</Button>
+              <Button variant="secondary" intent="danger" size="m" onClick={unshare}>Unshare</Button>
+            </div>
+          </>
+        )}
+        {status === 'approved' && (
+          <>
+            <ApprovedLine approverId={approval.approverId} date={approval.date} />
+            <div className={styles.docFooter}>
+              <Button variant="secondary" intent="neutral" size="m" onClick={() => setModal('edit-approval')}>Edit approval info</Button>
+              <Button variant="secondary" intent="danger" size="m" onClick={unshare}>Unshare</Button>
+            </div>
+          </>
+        )}
       </section>
+
+      <ShareModal key={`share-${modal === 'share'}`} open={modal === 'share'} onClose={() => setModal(null)} onShare={share} />
+      <ApproveModal
+        key={`approve-${modal}`}
+        open={modal === 'approve' || modal === 'edit-approval'}
+        edit={modal === 'edit-approval'}
+        onClose={() => setModal(null)}
+        onApprove={approve}
+        initialDate={status === 'approved' ? approval.date : new Date()}
+        initialApproverId={status === 'approved' ? approval.approverId : ''}
+      />
 
       <Modal
         open={confirm === 'ai'}

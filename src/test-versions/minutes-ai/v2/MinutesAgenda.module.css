@@ -107,7 +107,7 @@
 }
 .link:hover { text-decoration: underline; }
 
-/* "…Show more" sits over the end of the second line. */
+/* "Show more" sits over the end of the second line. */
 .moreLink {
   position: absolute;
   right: 0;

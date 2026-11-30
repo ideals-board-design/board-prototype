@@ -598,6 +598,9 @@ function TocItem({ book, item, currentDocId, onSelectItem, onSelectDoc, onAskAi 
   )
 }
 
+/** File name without its extension (the extension is never shown in the nav). */
+export const stripExtension = (name: string) => name.replace(/\.[A-Za-z0-9]{2,5}$/, '')
+
 /* ── Compact nav (bottom-pill popover; tablet/phone default menu) ───────────── */
 export function CompactNav({ book, currentDocId, onSelectItem, onSelectDoc }: {
   book: BoardBook
@@ -620,7 +623,7 @@ export function CompactNav({ book, currentDocId, onSelectItem, onSelectDoc }: {
                 className={[styles.compactDoc, active ? styles.compactDocActive : ''].filter(Boolean).join(' ')}
                 onClick={() => onSelectDoc(fd)} role="menuitem">
                 <span className={styles.docIcon} aria-hidden="true"><Ico svg={FORMAT_ICON[doc.sourceFormat]} /></span>
-                <span className={styles.docName}>{doc.name}</span>
+                <span className={styles.docName}>{stripExtension(doc.name)}</span>
               </button>
             )
           })}
@@ -920,7 +923,7 @@ function GenericPage({ doc, localPage, globalPage }: { doc: BoardBookDoc; localP
 }
 
 /* ── helpers ───────────────────────────────────────────────────────────────── */
-/** Agenda description clamped to 2 lines; a green "…Show more" sits at the end
+/** Agenda description clamped to 2 lines; a green "Show more" sits at the end
     of the second line, only when the text overflows (same pattern as the
     Minutes agenda). */
 function TocDescription({ text }: { text: string }) {
@@ -951,7 +954,7 @@ function TocDescription({ text }: { text: string }) {
       </p>
       {!expanded && overflows && (
         <button type="button" className={[styles.showMore, styles.showMoreEnd].join(' ')} onClick={() => setExpanded(true)}>
-          …Show more
+          Show more
         </button>
       )}
     </div>
