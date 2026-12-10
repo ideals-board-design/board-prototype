@@ -1,6 +1,8 @@
 /* Action log export — Figma "Export as PDF / Export as XLSX" menu.
    Prototype-grade, dependency-free:
-   - XLSX: a minimal valid workbook (one sheet, inline strings) in an uncompressed zip.
+   - XLSX: a styled one-sheet workbook matching the product's Tasks export
+     (title bar, "requested by / export date" rows, green header, thin grey grid),
+     packed in an uncompressed zip.
    - PDF: opens the browser's print dialog on a plain table ("Save as PDF"). */
 
 import { formatDue, userById, type ActionGroup } from './actionLogData'
@@ -87,18 +89,131 @@ function zipStore(files: { name: string; data: string }[]): Blob {
 
 const colLetter = (i: number) => String.fromCharCode(65 + i)
 
-export function toXlsxBlob(groups: ActionGroup[]): Blob {
-  const rows = tableRows(groups)
-  const sheetRows = rows.map((r, ri) =>
-    `<row r="${ri + 1}">${r.map((v, ci) => `<c r="${colLetter(ci)}${ri + 1}" t="inlineStr"><is><t>${esc(v)}</t></is></c>`).join('')}</row>`,
-  ).join('')
+/** Who/where the export is for — printed in the sheet's title rows and file name. */
+export interface XlsxExportMeta {
+  workspace:   string
+  requestedBy: string
+  date?:       Date
+}
+
+const EMPTY = '–' // en dash, as the Tasks export shows empty values
+
+/** ISO date → MM/DD/YYYY (Tasks export format), or an en dash when missing. */
+const usDate = (iso: string | null) => {
+  if (!iso) return EMPTY
+  const [y, m, d] = iso.split('-')
+  return `${m}/${d}/${y}`
+}
+
+const exportDateLabel = (d: Date) =>
+  d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+
+/** "STAR Enterprises - Action log export - Dec 10, 2026.xlsx" — same pattern as Tasks. */
+export const xlsxFileName = (meta: XlsxExportMeta) =>
+  `${meta.workspace} - Action log export - ${exportDateLabel(meta.date ?? new Date())}.xlsx`
+
+const XLSX_HEADER = ['Action', 'Meeting', 'Status', 'Due date', 'Created by', 'Assignee', 'Created on', 'Completed on']
+/* Column widths (chars) for A (gutter) + the eight table columns B…I. */
+const XLSX_WIDTHS = [4.29, 58, 34, 12, 12, 19.29, 40, 12, 13]
+
+/* Cell style ids — indexes into cellXfs in STYLES_XML. */
+const S = { title: 1, meta: 2, head: 3, body: 4, text: 5 } as const
+
+/* Tasks export look: Arial 10, grey title bar, brand-green (#3E806B) bars with
+   white text, thin #AAAAAA grid. Number format 49 = text ("@"). */
+const STYLES_XML = '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+  + '<fonts count="3">'
+  + '<font><sz val="10"/><color rgb="FF000000"/><name val="Arial"/></font>'
+  + '<font><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font>'
+  + '<font><b/><sz val="13"/><color rgb="FF000000"/><name val="Arial"/></font>'
+  + '</fonts>'
+  + '<fills count="4">'
+  + '<fill><patternFill patternType="none"/></fill>'
+  + '<fill><patternFill patternType="gray125"/></fill>'
+  + '<fill><patternFill patternType="solid"><fgColor rgb="FFDDDDDD"/><bgColor indexed="64"/></patternFill></fill>'
+  + '<fill><patternFill patternType="solid"><fgColor rgb="FF3E806B"/><bgColor indexed="64"/></patternFill></fill>'
+  + '</fills>'
+  + '<borders count="2">'
+  + '<border><left/><right/><top/><bottom/><diagonal/></border>'
+  + '<border>'
+  + ['left', 'right', 'top', 'bottom'].map(s => `<${s} style="thin"><color rgb="FFAAAAAA"/></${s}>`).join('')
+  + '<diagonal/></border>'
+  + '</borders>'
+  + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+  + '<cellXfs count="6">'
+  + '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+  + '<xf numFmtId="49" fontId="2" fillId="2" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center"/></xf>'
+  + '<xf numFmtId="49" fontId="1" fillId="3" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center"/></xf>'
+  + '<xf numFmtId="49" fontId="1" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>'
+  + '<xf numFmtId="49" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left"/></xf>'
+  + '<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
+  + '</cellXfs>'
+  + '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
+  + '</styleSheet>'
+
+export function toXlsxBlob(groups: ActionGroup[], meta: XlsxExportMeta): Blob {
+  const first = 1                              // column B (0-based index 1)
+  const last = first + XLSX_HEADER.length - 1  // column I
+  const lastCol = colLetter(last)
+
+  const cell = (col: number, row: number, style: number, value?: string) =>
+    value === undefined
+      ? `<c r="${colLetter(col)}${row}" s="${style}"/>`
+      : `<c r="${colLetter(col)}${row}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${esc(value)}</t></is></c>`
+
+  /** One row; `values[i]` fills column first+i, the rest of B…I get the style only (so fills/borders span merges). */
+  const row = (r: number, height: number, style: number, values: (string | undefined)[] = []) =>
+    `<row r="${r}" ht="${height}" customHeight="1">`
+    + Array.from({ length: last - first + 1 }, (_, i) => cell(first + i, r, style, values[i])).join('')
+    + '</row>'
+
+  const rows: string[] = [
+    `<row r="1" ht="25" customHeight="1"/>`,
+    row(2, 30, S.title, [`${meta.workspace} - Action log export`]),
+    // Label in B (the wide Action column), value from C — keeps values close like the Tasks export
+    row(3, 15, S.meta, ['User who requested report:', meta.requestedBy]),
+    row(4, 15, S.meta, ['Date of report export:', exportDateLabel(meta.date ?? new Date())]),
+    row(5, 8.25, S.text),
+    row(6, 17.1, S.head, XLSX_HEADER),
+  ]
+  let r = 7
+  for (const g of groups) {
+    for (const a of g.actions) {
+      const assignees = a.assignees.map(id => userById(id).name).join(', ')
+      rows.push(row(r++, 17.1, S.body, [
+        a.title,
+        g.name,
+        a.status,
+        usDate(a.due),
+        userById(a.createdBy).name,
+        assignees || EMPTY,
+        usDate(a.createdOn),
+        usDate(a.completedOn),
+      ]))
+    }
+  }
+
+  const cols = XLSX_WIDTHS.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')
+  const merges = [`B2:${lastCol}2`, `C3:${lastCol}3`, `C4:${lastCol}4`, `B5:${lastCol}5`]
+
   const xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+  const sheet = `${xml}<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">`
+    + '<sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews>'
+    + '<sheetFormatPr defaultRowHeight="12.75"/>'
+    + `<cols>${cols}</cols>`
+    + `<sheetData>${rows.join('')}</sheetData>`
+    + `<mergeCells count="${merges.length}">${merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>`
+    + '<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>'
+    + '<pageSetup orientation="landscape"/>'
+    + '</worksheet>'
+
   return zipStore([
-    { name: '[Content_Types].xml', data: `${xml}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>` },
+    { name: '[Content_Types].xml', data: `${xml}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>` },
     { name: '_rels/.rels', data: `${xml}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
-    { name: 'xl/workbook.xml', data: `${xml}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Action log" sheetId="1" r:id="rId1"/></sheets></workbook>` },
-    { name: 'xl/_rels/workbook.xml.rels', data: `${xml}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>` },
-    { name: 'xl/worksheets/sheet1.xml', data: `${xml}<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${sheetRows}</sheetData></worksheet>` },
+    { name: 'xl/workbook.xml', data: `${xml}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Action log export" sheetId="1" r:id="rId1"/></sheets></workbook>` },
+    { name: 'xl/_rels/workbook.xml.rels', data: `${xml}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
+    { name: 'xl/styles.xml', data: `${xml}${STYLES_XML}` },
+    { name: 'xl/worksheets/sheet1.xml', data: sheet },
   ])
 }
 
