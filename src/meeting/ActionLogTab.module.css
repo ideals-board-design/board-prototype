@@ -78,6 +78,20 @@
 
 .filtersPanel .filter { width: 100%; }
 
+/* Export to agenda modal body: description, then the agenda item picker */
+.agendaExport {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
+
+.agendaExportText {
+  margin: 0;
+  font-size: var(--text-base);
+  line-height: var(--line-height-base);
+  color: var(--color-text-primary);
+}
+
 .metaCell { display: none; }
 
 .dot {

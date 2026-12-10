@@ -11,6 +11,7 @@ import { Modal }           from '../components/Modal/Modal'
 import { BadgeCounter }    from '../components/BadgeCounter/BadgeCounter'
 import { StickyFooter }    from '../components/StickyFooter/StickyFooter'
 import { Tooltip }         from '../components/Tooltip/Tooltip'
+import { ToastContainer, type ToastContainerHandle } from '../components/ToastContainer/ToastContainer'
 import { BadgeStatus }     from '../components/BadgeStatus/BadgeStatus'
 import { Avatar }          from '../components/Avatar/Avatar'
 import { EmptyState }      from '../components/EmptyState/EmptyState'
@@ -22,7 +23,7 @@ import { Checkbox }        from '../components/Checkbox/Checkbox'
 import { Autocomplete, type AutocompleteOption } from '../components/Autocomplete/Autocomplete'
 import { ActionMenu }      from './ActionMenu'
 import { ColumnsMenu }     from './ColumnsMenu'
-import { downloadBlob, printAsPdf, toXlsxBlob, xlsxFileName, type XlsxExportMeta } from './exportFiles'
+import { downloadBlob, toXlsxBlob, xlsxFileName, type XlsxExportMeta } from './exportFiles'
 import { useBreakpoint }   from '../hooks/useBreakpoint'
 import { arrows }          from '../icons/arrows'
 import { actions }         from '../icons/actions'
@@ -59,6 +60,7 @@ const filterOffSvg   = svgOf(actions,    'filter-slash')
 const filterSvg      = svgOf(actions,    'filter')
 const checkCircleSvg = svgOf(condition,  'check-circle')
 const pdfSvg         = svgOf(fileFormat, 'format-pdf')
+const fileDefaultSvg = svgOf(files,      'file-default')
 const xlsxSvg        = svgOf(fileFormat, 'format-xlsx')
 
 const avatarUrl = (id: string) => `https://i.pravatar.cc/40?u=${id}`
@@ -100,6 +102,7 @@ const AGENDA_OPTIONS: AutocompleteOption[] = [
   '2.1. Financial Performance: Growth Indicators',
   '3. CEO Report to Shareholders',
   '4. Committee Reports',
+  '5. Review of the action log',
 ].map(l => ({ value: l, label: l }))
 
 function statusBadgeType(s: ActionStatus) {
@@ -248,14 +251,25 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
   const allOpen = visible.length > 0 && visible.every(g => open.has(g.id))
   const toggleAll = () => setOpen(allOpen ? new Set() : new Set(visible.map(g => g.id)))
 
-  /* Export menu (Figma 33636:112332): the current — filtered — table as PDF or XLSX. */
+  /* Export menu (Figma Meetings 34540:143651): the current — filtered — table as XLSX,
+     or attached to an agenda item of this meeting. */
+  const [agendaExportOpen, setAgendaExportOpen] = useState(false)
+  const [agendaTarget, setAgendaTarget] = useState('')
+  const toastRef = useRef<ToastContainerHandle>(null)
   const exportItems = [
-    { key: 'pdf',  label: 'Export as PDF',  icon: pdfSvg,  onSelect: () => printAsPdf(visible) },
     { key: 'xlsx', label: 'Export as XLSX', icon: xlsxSvg, onSelect: () => {
       const meta = { ...EXPORT_META, date: new Date() }
       downloadBlob(toXlsxBlob(visible, meta), xlsxFileName(meta))
     } },
+    { key: 'agenda', label: 'Export to agenda', icon: fileDefaultSvg, onSelect: () => {
+      setAgendaTarget('')
+      setAgendaExportOpen(true)
+    } },
   ]
+  function exportToAgenda() {
+    setAgendaExportOpen(false)
+    toastRef.current?.add({ state: 'success', message: `Action log added to “${agendaTarget}”` })
+  }
 
   /* ── Drawer state — keeps the last task while the panel slides out ── */
   const selectedItem = useMemo(
@@ -678,6 +692,32 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
       >
         <div className={styles.filtersPanel}>{filterControls}</div>
       </Modal>
+
+      {/* Export to agenda (Figma Meetings 34540:143675) */}
+      <Modal
+        open={agendaExportOpen}
+        onClose={() => setAgendaExportOpen(false)}
+        title="Export to agenda"
+        footer={
+          <>
+            <Button variant="secondary" intent="neutral" size="m" onClick={() => setAgendaExportOpen(false)}>Cancel</Button>
+            <Button variant="primary" size="m" disabled={!agendaTarget} onClick={exportToAgenda}>Export</Button>
+          </>
+        }
+      >
+        <div className={styles.agendaExport}>
+          <p className={styles.agendaExportText}>Add the action log as an attachment to an agenda item of this meeting</p>
+          <Dropdown
+            label="Agenda item title"
+            placeholder="Choose agenda item"
+            options={AGENDA_OPTIONS}
+            value={agendaTarget}
+            onChange={v => setAgendaTarget(v as string)}
+          />
+        </div>
+      </Modal>
+
+      <ToastContainer ref={toastRef} />
 
       {drawerContainer ? createPortal(drawer, drawerContainer) : drawer}
     </div>
