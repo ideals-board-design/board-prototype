@@ -137,12 +137,14 @@ export interface ActionLogTabProps {
    *  `default` = the Meeting prototype; `scrollbar` = always-visible sticky bar;
    *  `buttons` = ← → buttons; `shadow` = edge shadow hint. */
   scrollPattern?: 'default' | 'scrollbar' | 'buttons' | 'shadow'
+  /** The meeting this Action log is opened from — a new action is linked to it by default. */
+  currentMeeting?: string
 }
 
 /** One column's worth of horizontal travel for the ← → buttons. */
 const SCROLL_STEP = 200
 
-export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'default' }: ActionLogTabProps = {}) {
+export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'default', currentMeeting = 'Board of Directors / March 2026' }: ActionLogTabProps = {}) {
   const [groups,   setGroups]   = useState<ActionGroup[]>(seed)
   const [filters,  setFilters]  = useState<ActionFilters>(NO_FILTERS)
   /* The first two meetings start open, as in the mockups. */
@@ -151,6 +153,8 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
   /* A new, empty request being drafted (Request ▾ menu). Mutually exclusive with `selected`. */
   const [creating, setCreating] = useState<{ kind: RequestKind; key: number } | null>(null)
   const [draftTitle, setDraftTitle] = useState('')
+  /* Latest field values of the new-action draft, read when it is published. */
+  const draftRef = useRef<RequestDraft | null>(null)
   const [colOrder, setColOrder] = useState<ColKey[]>(DEFAULT_COLUMN_ORDER)
   const [colHidden, setColHidden] = useState<ReadonlySet<string>>(new Set())
   const shownCols = colOrder.filter(k => !colHidden.has(k))
@@ -181,7 +185,37 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
   function startRequest(kind: RequestKind) {
     setSelected(null)
     setDraftTitle('')
+    draftRef.current = null
     setCreating(c => ({ kind, key: (c?.key ?? 0) + 1 }))
+  }
+
+  /* Publish — the draft becomes an action under its linked meeting (a new
+     meeting group is added on top when that meeting has no actions yet). */
+  function publishDraft() {
+    const d = draftRef.current
+    const meeting = d?.meeting || currentMeeting
+    const id = `new-${Date.now()}`
+    const action: ActionItem = {
+      id,
+      title: draftTitle.trim() || 'Untitled action',
+      status: 'In progress',
+      assignees: d?.assignees.length ? d.assignees : ['olivia'],
+      doneBy: [],
+      due: d?.due ? toIsoDate(d.due) : '2026-12-11',
+      createdBy: 'olivia',
+      createdOn: toIsoDate(new Date()),
+      completedOn: null,
+      linkedTo: [meeting, d?.agendaItem ?? ''].filter(Boolean),
+      description: d?.description ?? '',
+      attachments: [],
+    }
+    const groupId = groups.find(g => g.name === meeting)?.id ?? `m-${meeting}`
+    setGroups(gs => gs.some(g => g.id === groupId)
+      ? gs.map(g => (g.id === groupId ? { ...g, actions: [action, ...g.actions] } : g))
+      : [{ id: groupId, name: meeting, actions: [action] }, ...gs])
+    setOpen(o => new Set(o).add(groupId))
+    setCreating(null)
+    setSelected(id)
   }
   const [filtersOpen, setFiltersOpen] = useState(false)
 
@@ -573,7 +607,7 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
               titleAutoFocus: true,
               headerType: REQUEST_KINDS[creating.kind].label,
               headerTypeIcon: REQUEST_KINDS[creating.kind].icon,
-              headerBadge: creating.kind === 'survey' ? <BadgeStatus type="warning" label="Draft" /> : undefined,
+              headerBadge: creating.kind === 'signature' ? undefined : <BadgeStatus type="warning" label="Draft" />,
             }
           : {
               title: drawerItem?.title ?? '',
@@ -582,7 +616,12 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
               headerBadge: drawerItem ? <BadgeStatus type={statusBadgeType(drawerItem.status)} label={drawerItem.status} /> : undefined,
             })}
         footer={creating ? (
-          creating.kind === 'survey' && (
+          creating.kind === 'action' ? (
+            <StickyFooter
+              variant="drawer"
+              left={<Button variant="primary" size="m" onClick={publishDraft}>Publish</Button>}
+            />
+          ) : creating.kind === 'survey' && (
             <StickyFooter
               variant="drawer"
               left={<Button variant="primary" size="m">View</Button>}
@@ -622,7 +661,15 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
         )}
       >
         {creating
-          ? <NewRequestForm key={creating.key} kind={creating.kind} meetings={groups.map(g => g.name)} />
+          ? (
+            <NewRequestForm
+              key={creating.key}
+              kind={creating.kind}
+              currentMeeting={currentMeeting}
+              meetings={[currentMeeting, ...groups.map(g => g.name).filter(n => n !== currentMeeting)]}
+              onDraftChange={d => { draftRef.current = d }}
+            />
+          )
           : drawerItem && <TaskDetails item={drawerItem} onChange={patch => updateItem(drawerItem.id, patch)} />}
       </Drawer>
     </div>
@@ -738,15 +785,39 @@ function TaskDetails({ item, onChange }: { item: ActionItem; onChange: (patch: (
   )
 }
 
+/** Field values of a new request draft, lifted so the drawer footer can publish it. */
+interface RequestDraft {
+  assignees:   string[]
+  due:         Date | null
+  meeting:     string
+  agendaItem:  string
+  description: string
+}
+
+/** Local-date ISO string (YYYY-MM-DD), matching the sample data's `due` format. */
+function toIsoDate(d: Date) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
 /* ── New request form — empty draft (Figma Tasks drawer: Action 11674:20143,
       Survey 12401:29718, Signature request) ────────────────── */
-function NewRequestForm({ kind, meetings }: { kind: RequestKind; meetings: string[] }) {
+function NewRequestForm({ kind, meetings, currentMeeting, onDraftChange }: {
+  kind: RequestKind
+  meetings: string[]
+  /** A new action starts linked to the meeting the Action log is opened from. */
+  currentMeeting: string
+  onDraftChange?: (draft: RequestDraft) => void
+}) {
   const [assignees, setAssignees] = useState<string[]>([])
   const [signer, setSigner] = useState<string>('')
   const [due, setDue] = useState<Date | null>(null)
-  const [meeting, setMeeting] = useState<string>('')
+  const [meeting, setMeeting] = useState<string>(kind === 'action' ? currentMeeting : '')
   const [agendaItem, setAgendaItem] = useState<string>('')
   const [description, setDescription] = useState('')
+
+  useEffect(() => {
+    onDraftChange?.({ assignees, due, meeting, agendaItem, description })
+  }, [assignees, due, meeting, agendaItem, description, onDraftChange])
 
   const hasAssignee = kind === 'signature' ? signer !== '' : assignees.length > 0
 

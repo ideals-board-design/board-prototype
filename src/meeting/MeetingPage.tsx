@@ -2737,7 +2737,7 @@ export default function MeetingPage() {
           {activeTab === 'board-book' && (
             <BoardBookReadingViewer toolsIn="single" borderlessDocSelect railTools initialDocName={boardBookDoc} />
           )}
-          {activeTab === 'tasks' && <ActionLogTab />}
+          {activeTab === 'tasks' && <ActionLogTab currentMeeting={MEETING_TITLE} />}
           {activeTab === 'minutes' && <MinutesTab initialStatus={minutesStatus} onStatusChange={setMinutesStatus} />}
         </div>
       </main>
