@@ -272,7 +272,33 @@
   .groupRow:hover .groupTd { background: var(--color-bg-hover); }
 }
 
-.groupBtn:focus-visible { outline: 2px solid var(--color-brand); outline-offset: -2px; }
+/* Chevron + name: the keyboard-focusable toggle inside the row. */
+.groupToggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  font-family: var(--font-family);
+}
+
+.groupToggle:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; border-radius: var(--radius-sm); }
+
+/* Open meeting — 20px external-link icon, opens the meeting in a new tab. */
+.openMeeting {
+  display: inline-flex;
+  width: var(--space-20);
+  height: var(--space-20);
+  color: var(--color-icon-primary);
+  border-radius: var(--radius-sm);
+}
+
+.openMeeting svg { width: 100%; height: 100%; }
+
+.openMeeting:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 
 .chevron {
   display: inline-flex;

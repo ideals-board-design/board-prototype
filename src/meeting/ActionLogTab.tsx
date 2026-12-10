@@ -41,6 +41,7 @@ const svgOf = (set: { name: string; svg: string }[], name: string) => set.find(i
 const sortingSvg     = svgOf(arrows,     'expand')
 const chevronDownSvg = svgOf(arrows,     'angle-down-fill')
 const chevronRightSvg = svgOf(arrows,    'angle-right-fill')
+const externalLinkSvg = svgOf(actions,   'external-link-alt')
 const arrowLeftSvg   = svgOf(arrows,     'arrow-left')
 const arrowRightSvg  = svgOf(arrows,     'arrow-right')
 const multiplySvg    = svgOf(actions,    'multiply')
@@ -432,16 +433,28 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
                   return [
                     <tr key={g.id} className={styles.groupRow}>
                       <td colSpan={2 + shownCols.length} className={styles.groupTd}>
-                        <button
-                          type="button"
-                          className={styles.groupBtn}
-                          onClick={() => toggleGroup(g.id)}
-                          aria-expanded={isOpen}
-                        >
-                          <span className={styles.chevron}><Icon svg={isOpen ? chevronDownSvg : chevronRightSvg} /></span>
-                          <span className={styles.groupName}>{g.name}</span>
+                        {/* The whole row toggles; the open-meeting link sits inside it, so the
+                            row is a plain container rather than a <button> (no nested controls). */}
+                        <div className={styles.groupBtn} onClick={() => toggleGroup(g.id)}>
+                          <button type="button" className={styles.groupToggle} aria-expanded={isOpen}>
+                            <span className={styles.chevron}><Icon svg={isOpen ? chevronDownSvg : chevronRightSvg} /></span>
+                            <span className={styles.groupName}>{g.name}</span>
+                          </button>
+                          {/* Open meeting in a new tab (Figma Meetings 34408:329074). */}
+                          <Tooltip label="Open meeting" position="top">
+                            <a
+                              href="/meeting.html"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={styles.openMeeting}
+                              aria-label={`Open ${g.name} in a new tab`}
+                              onClick={e => e.stopPropagation()}
+                            >
+                              <Icon svg={externalLinkSvg} />
+                            </a>
+                          </Tooltip>
                           <span className={styles.count}>{g.actions.length}</span>
-                        </button>
+                        </div>
                       </td>
                     </tr>,
                     ...(isOpen ? g.actions.map(a => {
