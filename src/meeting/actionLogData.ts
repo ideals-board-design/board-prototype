@@ -66,11 +66,13 @@ const DUE_BY_STATUS: Record<ActionStatus, string> = {
 /** Deterministic sample "created by / on / completed on" so rows differ. */
 function createdMeta(id: string, status: ActionStatus): Pick<ActionItem, 'createdBy' | 'createdOn' | 'completedOn'> {
   const n = [...id].reduce((t, c) => t + c.charCodeAt(0), 0)
-  const day = String(1 + (n * 7) % 27).padStart(2, '0')
+  const dayNum = 1 + (n * 7) % 27
+  const month = n % 2 ? '09' : '10'
   return {
     createdBy:   USERS[(n * 3) % USERS.length].id,
-    createdOn:   `2026-${n % 2 ? '09' : '10'}-${day}`,
-    completedOn: status === 'Completed' ? `2026-10-${String(2 + (n * 5) % 26).padStart(2, '0')}` : null,
+    createdOn:   `2026-${month}-${String(dayNum).padStart(2, '0')}`,
+    // Completed 1–3 days after it was created (same month), so the dates stay chronological
+    completedOn: status === 'Completed' ? `2026-${month}-${String(dayNum + 1 + n % 3).padStart(2, '0')}` : null,
   }
 }
 

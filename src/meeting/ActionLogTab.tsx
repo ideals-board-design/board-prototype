@@ -21,7 +21,7 @@ import { Checkbox }        from '../components/Checkbox/Checkbox'
 import { Autocomplete, type AutocompleteOption } from '../components/Autocomplete/Autocomplete'
 import { ActionMenu }      from './ActionMenu'
 import { ColumnsMenu }     from './ColumnsMenu'
-import { downloadBlob, printAsPdf, toXlsxBlob } from './exportFiles'
+import { downloadBlob, printAsPdf, toXlsxBlob, xlsxFileName, type XlsxExportMeta } from './exportFiles'
 import { useBreakpoint }   from '../hooks/useBreakpoint'
 import { arrows }          from '../icons/arrows'
 import { actions }         from '../icons/actions'
@@ -38,6 +38,9 @@ import styles from './ActionLogTab.module.css'
 
 /* ── Icons ─────────────────────────────────────────────────── */
 const svgOf = (set: { name: string; svg: string }[], name: string) => set.find(i => i.name === name)!.svg
+
+/* Header rows of the XLSX export (prototype workspace + signed-in secretary). */
+const EXPORT_META: XlsxExportMeta = { workspace: 'STAR Enterprises', requestedBy: 'Olivia Thompson' }
 const sortingSvg     = svgOf(arrows,     'expand')
 const chevronDownSvg = svgOf(arrows,     'angle-down-fill')
 const chevronRightSvg = svgOf(arrows,    'angle-right-fill')
@@ -209,7 +212,10 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
   /* Export menu (Figma 33636:112332): the current — filtered — table as PDF or XLSX. */
   const exportItems = [
     { key: 'pdf',  label: 'Export as PDF',  icon: pdfSvg,  onSelect: () => printAsPdf(visible) },
-    { key: 'xlsx', label: 'Export as XLSX', icon: xlsxSvg, onSelect: () => downloadBlob(toXlsxBlob(visible), 'action-log.xlsx') },
+    { key: 'xlsx', label: 'Export as XLSX', icon: xlsxSvg, onSelect: () => {
+      const meta = { ...EXPORT_META, date: new Date() }
+      downloadBlob(toXlsxBlob(visible, meta), xlsxFileName(meta))
+    } },
   ]
 
   /* ── Drawer state — keeps the last task while the panel slides out ── */
