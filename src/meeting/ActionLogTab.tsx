@@ -224,11 +224,11 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
   }
   const [filtersOpen, setFiltersOpen] = useState(false)
 
-  /* Tasks responsive pattern: inline drawer ≥1024 (460 desktop / 360 laptop),
-     overlay drawer below (460 tablet, full-width mobile). */
+  /* Drawer width is fixed at 460 (inline ≥1024, overlay on tablet); only phones
+     get a full-width overlay. */
   const { tier, isCompact } = useBreakpoint()
   const drawerOverlay = tier === 'mobile'
-  const drawerWidth = drawerOverlay ? (isCompact ? 460 : '100%') : tier === 'laptop' ? 360 : 460
+  const drawerWidth = drawerOverlay && !isCompact ? '100%' : 460
 
   const visible = useMemo(() => filterGroups(groups, filters), [groups, filters])
   const filtering = hasFilters(filters)
