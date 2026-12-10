@@ -285,24 +285,25 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
         {/* Toolbar — Figma "Filters for action log": Default / Short (icon-only actions, 198px filters) */}
         <div className={styles.toolbar}>
           <div className={styles.actions}>
-            {([false, true] as const).map(iconOnly => (
-              <ActionMenu
-                key={String(iconOnly)}
-                className={iconOnly ? styles.shortOnly : styles.defaultOnly}
-                trigger="button"
-                triggerVariant="primary"
-                triggerLabel="Request"
-                triggerIcon={plusSvg}
-                iconOnlyTrigger={iconOnly}
-                tooltip={iconOnly ? 'Request' : undefined}
-                align="left"
-                items={[
-                  { key: 'action',    label: 'Action',    icon: actionSvg,    onSelect: () => startRequest('action') },
-                  { key: 'signature', label: 'Signature', icon: signatureSvg, onSelect: () => startRequest('signature') },
-                  { key: 'survey',    label: 'Survey',    icon: surveySvg,    onSelect: () => startRequest('survey') },
-                ]}
+            {/* Create — opens a new action draft directly, no Action / Signature / Survey menu (Figma Meetings 33626:82792). */}
+            <Button
+              variant="primary"
+              size="m"
+              className={styles.defaultOnly}
+              iconLeft={<Icon svg={plusSvg} />}
+              onClick={() => startRequest('action')}
+            >
+              Create
+            </Button>
+            <Tooltip label="Create" position="top" wrapperClassName={styles.shortOnly}>
+              <Button
+                variant="primary"
+                size="m"
+                iconOnly={<Icon svg={plusSvg} />}
+                aria-label="Create"
+                onClick={() => startRequest('action')}
               />
-            ))}
+            </Tooltip>
             {([false, true] as const).map(iconOnly => (
               <ActionMenu
                 key={String(iconOnly)}
