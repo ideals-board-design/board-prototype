@@ -3,6 +3,7 @@
    empty states · open task drawer. */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Button }          from '../components/Button/Button'
 import { Dropdown, type DropdownOption } from '../components/Dropdown/Dropdown'
 import { Drawer }          from '../components/Drawer/Drawer'
@@ -139,12 +140,16 @@ export interface ActionLogTabProps {
   scrollPattern?: 'default' | 'scrollbar' | 'buttons' | 'shadow'
   /** The meeting this Action log is opened from — a new action is linked to it by default. */
   currentMeeting?: string
+  /** Page-level slot beside the main column (Meeting page). When given, the task drawer
+   *  renders there so it runs the full page height, next to the header and tabs
+   *  (Figma Meetings 33634:29818). Without it the drawer sits inside the tab. */
+  drawerContainer?: HTMLElement | null
 }
 
 /** One column's worth of horizontal travel for the ← → buttons. */
 const SCROLL_STEP = 200
 
-export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'default', currentMeeting = 'Board of Directors / March 2026' }: ActionLogTabProps = {}) {
+export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'default', currentMeeting = 'Board of Directors / March 2026', drawerContainer }: ActionLogTabProps = {}) {
   const [groups,   setGroups]   = useState<ActionGroup[]>(seed)
   const [filters,  setFilters]  = useState<ActionFilters>(NO_FILTERS)
   /* The first two meetings start open, as in the mockups. */
@@ -312,6 +317,89 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
     />
   )
 
+  /* Task drawer — an existing task, or an empty draft from Create */
+  const drawer = (
+    <Drawer
+      variant={drawerOverlay ? 'overlay' : 'inline'}
+      width={drawerWidth}
+      open={selectedItem !== null || creating !== null}
+      onClose={() => { setSelected(null); setCreating(null) }}
+      bodyClassName={styles.drawerBody}
+      {...(creating
+        ? {
+            key: `new-${creating.key}`,
+            title: draftTitle,
+            onTitleChange: setDraftTitle,
+            titlePlaceholder: REQUEST_KINDS[creating.kind].titlePlaceholder,
+            titleAutoFocus: true,
+            headerType: REQUEST_KINDS[creating.kind].label,
+            headerTypeIcon: REQUEST_KINDS[creating.kind].icon,
+            headerBadge: creating.kind === 'signature' ? undefined : <BadgeStatus type="warning" label="Draft" />,
+          }
+        : {
+            title: drawerItem?.title ?? '',
+            titleReadOnly: true,
+            headerType: 'Action',
+            headerBadge: drawerItem ? <BadgeStatus type={statusBadgeType(drawerItem.status)} label={drawerItem.status} /> : undefined,
+          })}
+      footer={creating ? (
+        creating.kind === 'action' ? (
+          <StickyFooter
+            variant="drawer"
+            left={<Button variant="primary" size="m" onClick={publishDraft}>Publish</Button>}
+          />
+        ) : creating.kind === 'survey' && (
+          <StickyFooter
+            variant="drawer"
+            left={<Button variant="primary" size="m">View</Button>}
+            right={
+              <Tooltip label="Delete" position="top">
+                <Button variant="secondary" intent="danger" size="m" iconOnly={<Icon svg={trashSvg} />} aria-label="Delete draft" onClick={() => setCreating(null)} />
+              </Tooltip>
+            }
+          />
+        )
+      ) : drawerItem && (
+        <StickyFooter
+          variant="drawer"
+          left={
+            <Button
+              variant="primary"
+              size="m"
+              disabled={drawerItem.status === 'Completed'}
+              onClick={() => updateItem(drawerItem.id, a => ({ ...a, status: 'Completed', doneBy: [...a.assignees] }))}
+            >
+              Complete
+            </Button>
+          }
+          right={
+            <Tooltip label="Delete" position="top">
+              <Button
+                variant="secondary"
+                intent="danger"
+                size="m"
+                iconOnly={<Icon svg={trashSvg} />}
+                aria-label="Delete task"
+                onClick={() => deleteItem(drawerItem.id)}
+              />
+            </Tooltip>
+          }
+        />
+      )}
+    >
+      {creating
+        ? (
+          <NewRequestForm
+            key={creating.key}
+            kind={creating.kind}
+            currentMeeting={currentMeeting}
+            meetings={[currentMeeting, ...groups.map(g => g.name).filter(n => n !== currentMeeting)]}
+            onDraftChange={d => { draftRef.current = d }}
+          />
+        )
+        : drawerItem && <TaskDetails item={drawerItem} onChange={patch => updateItem(drawerItem.id, patch)} />}
+    </Drawer>
+  )
   return (
     <div className={styles.root}>
       <div className={styles.main}>
@@ -591,87 +679,7 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
         <div className={styles.filtersPanel}>{filterControls}</div>
       </Modal>
 
-      {/* Task drawer — an existing task, or an empty draft from the Request menu */}
-      <Drawer
-        variant={drawerOverlay ? 'overlay' : 'inline'}
-        width={drawerWidth}
-        open={selectedItem !== null || creating !== null}
-        onClose={() => { setSelected(null); setCreating(null) }}
-        bodyClassName={styles.drawerBody}
-        {...(creating
-          ? {
-              key: `new-${creating.key}`,
-              title: draftTitle,
-              onTitleChange: setDraftTitle,
-              titlePlaceholder: REQUEST_KINDS[creating.kind].titlePlaceholder,
-              titleAutoFocus: true,
-              headerType: REQUEST_KINDS[creating.kind].label,
-              headerTypeIcon: REQUEST_KINDS[creating.kind].icon,
-              headerBadge: creating.kind === 'signature' ? undefined : <BadgeStatus type="warning" label="Draft" />,
-            }
-          : {
-              title: drawerItem?.title ?? '',
-              titleReadOnly: true,
-              headerType: 'Action',
-              headerBadge: drawerItem ? <BadgeStatus type={statusBadgeType(drawerItem.status)} label={drawerItem.status} /> : undefined,
-            })}
-        footer={creating ? (
-          creating.kind === 'action' ? (
-            <StickyFooter
-              variant="drawer"
-              left={<Button variant="primary" size="m" onClick={publishDraft}>Publish</Button>}
-            />
-          ) : creating.kind === 'survey' && (
-            <StickyFooter
-              variant="drawer"
-              left={<Button variant="primary" size="m">View</Button>}
-              right={
-                <Tooltip label="Delete" position="top">
-                  <Button variant="secondary" intent="danger" size="m" iconOnly={<Icon svg={trashSvg} />} aria-label="Delete draft" onClick={() => setCreating(null)} />
-                </Tooltip>
-              }
-            />
-          )
-        ) : drawerItem && (
-          <StickyFooter
-            variant="drawer"
-            left={
-              <Button
-                variant="primary"
-                size="m"
-                disabled={drawerItem.status === 'Completed'}
-                onClick={() => updateItem(drawerItem.id, a => ({ ...a, status: 'Completed', doneBy: [...a.assignees] }))}
-              >
-                Complete
-              </Button>
-            }
-            right={
-              <Tooltip label="Delete" position="top">
-                <Button
-                  variant="secondary"
-                  intent="danger"
-                  size="m"
-                  iconOnly={<Icon svg={trashSvg} />}
-                  aria-label="Delete task"
-                  onClick={() => deleteItem(drawerItem.id)}
-                />
-              </Tooltip>
-            }
-          />
-        )}
-      >
-        {creating
-          ? (
-            <NewRequestForm
-              key={creating.key}
-              kind={creating.kind}
-              currentMeeting={currentMeeting}
-              meetings={[currentMeeting, ...groups.map(g => g.name).filter(n => n !== currentMeeting)]}
-              onDraftChange={d => { draftRef.current = d }}
-            />
-          )
-          : drawerItem && <TaskDetails item={drawerItem} onChange={patch => updateItem(drawerItem.id, patch)} />}
-      </Drawer>
+      {drawerContainer ? createPortal(drawer, drawerContainer) : drawer}
     </div>
   )
 }
