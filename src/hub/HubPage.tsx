@@ -4,7 +4,8 @@
    Three views:
    - 'list'      → the prototypes registry (default)
    - 'dashboard' → Dashboard flows (opened from the Dashboard row)
-   - 'public'    → Public page flows (opened from the Public page row) */
+   - 'public'    → Public page flows (opened from the Public page row)
+   - 'ai-assistant' → AI assistant flows (opened from the AI assistant row) */
 
 import { useState } from 'react'
 import { HubHeader } from './HubHeader'
@@ -18,7 +19,7 @@ const angleRightSvg = arrows.find(i => i.name === 'angle-right-fill')!.svg
 /* ── Features registry ─────────────────────────────────────
    Add a new entry here whenever a new feature page is built.
    `href` opens a prototype directly; `view` opens an in-hub sub-page. */
-type SubView = 'dashboard' | 'public' | 'meeting'
+type SubView = 'dashboard' | 'public' | 'meeting' | 'ai-assistant'
 
 const FEATURES: { id: string; name: string; designer: string; href?: string; view?: SubView }[] = [
   {
@@ -68,6 +69,12 @@ const FEATURES: { id: string; name: string; designer: string; href?: string; vie
     name: 'Public page',
     designer: 'Elena Skurtova',
     view: 'public',
+  },
+  {
+    id: 'ai-assistant',
+    name: 'AI assistant',
+    designer: 'Elena Skurtova',
+    view: 'ai-assistant',
   },
 ]
 
@@ -126,10 +133,22 @@ const MEETING_FLOWS: { title: string; flows: { id: string; name: string; href: s
   },
 ]
 
+/* ── AI assistant flows ────────────────────────────────────
+   Placeholder until the AI Hub prototypes are built. */
+const AI_ASSISTANT_FLOWS: { title: string; flows: { id: string; name: string; href: string }[] }[] = [
+  {
+    title: 'AI agent',
+    flows: [
+      { id: 'ai-fab-tasks', name: 'Floating AI agent button · Tasks', href: '/ai-assistant.html' },
+    ],
+  },
+]
+
 const SUB_PAGES: Record<SubView, { title: string; groups: typeof DASHBOARD_FLOWS }> = {
   dashboard: { title: 'Dashboard', groups: DASHBOARD_FLOWS },
   public: { title: 'Public page', groups: PUBLIC_PAGE_FLOWS },
   meeting: { title: 'Meeting', groups: MEETING_FLOWS },
+  'ai-assistant': { title: 'AI assistant', groups: AI_ASSISTANT_FLOWS },
 }
 
 /* Top-level Prototypes list is always shown alphabetically by name,
