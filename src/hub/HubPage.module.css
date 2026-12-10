@@ -208,3 +208,9 @@
 .flowGroup .list {
   width: 100%;
 }
+
+/* ── Research tab — reports with side navigation fill the area under the header ── */
+.researchPane {
+  display: flex;
+  height: calc(100vh - 68px);
+}
