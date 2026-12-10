@@ -92,6 +92,14 @@
 
 /* ── Tab content ─────────────────────────────────────── */
 
+/* Holds the Action log task drawer beside the main column, full page height.
+   Empty (zero width) when no drawer is open. */
+.drawerSlot {
+  display: flex;
+  flex-shrink: 0;
+  height: 100%;
+}
+
 .content {
   flex: 1;
   min-height: 0;

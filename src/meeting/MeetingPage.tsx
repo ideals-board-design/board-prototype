@@ -2657,6 +2657,8 @@ export default function MeetingPage() {
      header hamburger. */
   const { tier, isCompact } = useBreakpoint()
   const [navOpen, setNavOpen] = useState(false)
+  /* Slot beside <main> for the Action log task drawer (full page height). */
+  const [drawerSlot, setDrawerSlot] = useState<HTMLDivElement | null>(null)
   /* Never leave the drawer stuck open when the layout grows back to the rail. */
   useEffect(() => { if (tier !== 'mobile') setNavOpen(false) }, [tier])
 
@@ -2737,10 +2739,13 @@ export default function MeetingPage() {
           {activeTab === 'board-book' && (
             <BoardBookReadingViewer toolsIn="single" borderlessDocSelect railTools initialDocName={boardBookDoc} />
           )}
-          {activeTab === 'tasks' && <ActionLogTab />}
+          {activeTab === 'tasks' && <ActionLogTab currentMeeting={MEETING_TITLE} drawerContainer={drawerSlot} />}
           {activeTab === 'minutes' && <MinutesTab initialStatus={minutesStatus} onStatusChange={setMinutesStatus} />}
         </div>
       </main>
+
+      {/* Full-height slot beside the main column — the Action log task drawer renders here. */}
+      <div ref={setDrawerSlot} className={styles.drawerSlot} />
 
       {/* ≤1023 overlay nav drawer (Figma "Navigation behaviour"). */}
       {tier === 'mobile' && (
