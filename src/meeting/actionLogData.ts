@@ -54,25 +54,35 @@ export interface ActionItem {
 
 export interface ActionGroup { id: string; name: string; actions: ActionItem[] }
 
-/* "Today" for the prototype is November 2026: Overdue actions are due before it,
-   Draft / In progress after it. */
-const DUE_BY_STATUS: Record<ActionStatus, string> = {
-  Draft:         '2026-12-11',
-  'In progress': '2026-12-04',
-  Overdue:       '2026-11-06',
-  Completed:     '2026-10-23',
+/** Deterministic sample "created by" so rows differ. */
+function seedOf(id: string): number {
+  return [...id].reduce((t, c) => t + c.charCodeAt(0), 0)
 }
 
-/** Deterministic sample "created by / on / completed on" so rows differ. */
-function createdMeta(id: string, status: ActionStatus): Pick<ActionItem, 'createdBy' | 'createdOn' | 'completedOn'> {
-  const n = [...id].reduce((t, c) => t + c.charCodeAt(0), 0)
-  const dayNum = 1 + (n * 7) % 27
-  const month = n % 2 ? '09' : '10'
-  return {
-    createdBy:   USERS[(n * 3) % USERS.length].id,
-    createdOn:   `2026-${month}-${String(dayNum).padStart(2, '0')}`,
-    // Completed 1–3 days after it was created (same month), so the dates stay chronological
-    completedOn: status === 'Completed' ? `2026-${month}-${String(dayNum + 1 + n % 3).padStart(2, '0')}` : null,
+const MONTHS: Record<string, string> = {
+  jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06',
+  jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12',
+}
+
+/* Every date of an action falls in its meeting's month (`dec-2026` → December 2026):
+   created early in the month; Overdue due a few days later (before "today",
+   Dec 11 for the current meeting); Completed done 1–3 days after it was created,
+   due after that; Draft / In progress due late in the month. */
+function datesInMonth(groupId: string, a: ActionItem): Pick<ActionItem, 'createdOn' | 'due' | 'completedOn'> {
+  const [mon, year] = groupId.split('-')
+  const ym = `${year}-${MONTHS[mon]}`
+  const day = (d: number) => `${ym}-${String(d).padStart(2, '0')}`
+  const n = seedOf(a.id)
+  const created = 1 + n % 5                       // 1–5
+  switch (a.status) {
+    case 'Overdue':
+      return { createdOn: day(created), due: day(created + 3 + n % 3), completedOn: null }      // ≤ 10
+    case 'Completed': {
+      const done = created + 1 + n % 3                                                         // ≤ 8
+      return { createdOn: day(created), due: day(done + 2 + n % 4), completedOn: day(done) }  // ≤ 13
+    }
+    default:
+      return { createdOn: day(created), due: day(18 + n % 10), completedOn: null }            // 18–27
   }
 }
 
@@ -83,8 +93,9 @@ function item(
   return {
     id, title, status, assignees,
     doneBy: status === 'Completed' ? [...assignees] : [],
-    due: DUE_BY_STATUS[status],
-    ...createdMeta(id, status),
+    // Dates are set by group() from the meeting's month.
+    due: '', createdOn: '', completedOn: null,
+    createdBy: USERS[(seedOf(id) * 3) % USERS.length].id,
     linkedTo: [],
     description: '',
     attachments: [],
@@ -92,40 +103,43 @@ function item(
   }
 }
 
-/** Builds a meeting group and links its actions back to that meeting. */
+/** Builds a meeting group, dates its actions within the meeting's month and links them back to it. */
 function group(id: string, name: string, actions: ActionItem[]): ActionGroup {
   return {
     id, name,
-    actions: actions.map(a => ({ ...a, linkedTo: a.linkedTo.length ? a.linkedTo : [name, '2. Results of 2026 Q3'] })),
+    actions: actions.map(a => ({
+      ...a,
+      ...datesInMonth(id, a),
+      linkedTo: a.linkedTo.length ? a.linkedTo : [name, '2. Results of 2026 Q3'],
+    })),
   }
 }
 
 export const SEED_GROUPS: ActionGroup[] = [
-  group('nov-2026', 'Board of Directors / November 2026', [
-    item('a1', 'Board - Reinstatement of AFRACMA membership 11/11/26', 'Overdue', ['michael']),
-    item('a2', 'Board - Admission to membership 11/11/26', 'Draft', ['logan']),
+  group('dec-2026', 'Board of Directors / December 2026', [
+    item('a1', 'Board - Reinstatement of AFRACMA membership 11/12/26', 'Overdue', ['michael']),
+    item('a2', 'Board - Admission to membership 11/12/26', 'Draft', ['logan']),
   ]),
-  group('oct-2026', 'Board of Directors / October 2026', [
+  group('nov-2026', 'Board of Directors / November 2026', [
     item('a3', 'Board - Endorsement of Joint Statement Supporting the National Anti-Racism Framework', 'Overdue', ['michael']),
-    item('a4', 'Board - Admission to membership 23/10/26', 'Draft', ['logan']),
-    item('a5', 'Board - Appointments 14/10/26', 'Completed', ['olivia']),
+    item('a4', 'Board - Admission to membership 23/11/26', 'Draft', ['logan']),
+    item('a5', 'Board - Appointments 14/11/26', 'Completed', ['olivia']),
     item('a6', 'Distribute new policy across departments and based on this prepare a report.', 'In progress',
       ['liam', 'alexander', 'sophia', 'olivia'],
       {
-        due: '2026-12-02',
         attachments: [
-          { id: 'f1', name: 'STAR Enterprises report - October 28 2026.doc' },
+          { id: 'f1', name: 'STAR Enterprises report - November 28 2026.doc' },
           { id: 'f2', name: 'Financial results 2026.xls' },
         ],
       }),
-    item('a7', 'Board - Admission to membership 08/10/26', 'Completed', ['bella-s']),
+    item('a7', 'Board - Admission to membership 08/11/26', 'Completed', ['bella-s']),
   ]),
-  group('sep-2026', 'Board of Directors / September 2026', [
+  group('oct-2026', 'Board of Directors / October 2026', [
     item('b1', 'Board - Approval to sign Deed of Variation from the Commonwealth', 'In progress', ['liam', 'christopher', 'joshua', 'anna']),
     item('b2', 'Review the draft annual report before circulation', 'In progress', ['olivia']),
     item('b3', 'Confirm venue for the December offsite', 'Completed', ['alexander']),
   ]),
-  group('aug-2026', 'Board of Directors / August 2026', [
+  group('sep-2026', 'Board of Directors / September 2026', [
     item('c1', 'Update the delegations of authority policy', 'In progress', ['liam']),
     item('c2', 'Update the conflicts of interest register', 'Draft', ['christopher']),
     item('c3', 'Circulate revised terms of reference', 'Completed', ['joshua']),
@@ -133,7 +147,7 @@ export const SEED_GROUPS: ActionGroup[] = [
     item('c5', 'Collect director skills matrix responses', 'Overdue', ['anna']),
     item('c6', 'Schedule the committee chair handover', 'Draft', ['sophia']),
   ]),
-  group('jul-2026', 'Board of Directors / July 2026', [
+  group('aug-2026', 'Board of Directors / August 2026', [
     item('d1', 'Brief department heads on the revised procurement policy', 'In progress', ['liam', 'olivia', 'bella-m', 'logan']),
     item('d2', 'Sign off the internal audit plan', 'Completed', ['michael']),
     item('d3', 'Share the sustainability disclosure draft', 'Draft', ['alexander']),

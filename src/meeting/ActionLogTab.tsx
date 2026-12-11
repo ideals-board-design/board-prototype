@@ -109,13 +109,16 @@ function statusBadgeType(s: ActionStatus) {
   return s === 'Completed' ? 'positive' : s === 'Overdue' ? 'danger' : s === 'Draft' ? 'warning' : 'neutral'
 }
 
+/** How long the vertical scrollbar stays visible after scrolling stops (as macOS overlay bars). */
+const V_SCROLLBAR_HIDE_MS = 1000
+
 /* ── Table columns — customisable via the header "columns" menu ── */
 type ColKey = 'status' | 'assignee' | 'due' | 'createdBy' | 'createdOn' | 'completedOn'
 const COLUMN_LABEL: Record<ColKey, string> = {
   status: 'Status', assignee: 'Assignee', due: 'Due date',
   createdBy: 'Created by', createdOn: 'Created on', completedOn: 'Completed on',
 }
-const DEFAULT_COLUMN_ORDER: ColKey[] = ['status', 'assignee', 'due', 'createdBy', 'createdOn', 'completedOn']
+const DEFAULT_COLUMN_ORDER: ColKey[] = ['status', 'assignee', 'due', 'completedOn', 'createdBy', 'createdOn']
 const COL_CLASS: Record<ColKey, string> = {
   status: 'colStatus', assignee: 'colAssignee', due: 'colDue',
   createdBy: 'colCreatedBy', createdOn: 'colCreatedOn', completedOn: 'colCompletedOn',
@@ -152,7 +155,7 @@ export interface ActionLogTabProps {
 /** One column's worth of horizontal travel for the ← → buttons. */
 const SCROLL_STEP = 200
 
-export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'default', currentMeeting = 'Board of Directors / March 2026', drawerContainer }: ActionLogTabProps = {}) {
+export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'default', currentMeeting = 'Board of Directors / December 2026', drawerContainer }: ActionLogTabProps = {}) {
   const [groups,   setGroups]   = useState<ActionGroup[]>(seed)
   const [filters,  setFilters]  = useState<ActionFilters>(NO_FILTERS)
   /* The first two meetings start open, as in the mockups. */
@@ -171,11 +174,29 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
   const scrollRef = useRef<HTMLDivElement>(null)
   const [canLeft,  setCanLeft]  = useState(false)
   const [canRight, setCanRight] = useState(false)
+  /* Vertical scrollbar behaves like the standard (overlay) one: its thumb shows only
+     while the table scrolls up/down, then hides. The horizontal one is always shown. */
+  const [vScrolling, setVScrolling] = useState(false)
+  const lastTop = useRef(0)
+  const vHideTimer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(vHideTimer.current), [])
+  /* Chrome does not repaint a ::-webkit-scrollbar when only a class changes; touching an
+     inline style (scrollbar-gutter: auto is the default, so nothing shifts) forces it. */
+  useEffect(() => {
+    const el = scrollRef.current
+    if (el) el.style.scrollbarGutter = vScrolling ? 'auto' : ''
+  }, [vScrolling])
   const syncScroll = useCallback(() => {
     const el = scrollRef.current
     if (!el) return
     setCanLeft(el.scrollLeft > 1)
     setCanRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 1)
+    if (el.scrollTop !== lastTop.current) {
+      lastTop.current = el.scrollTop
+      setVScrolling(true)
+      window.clearTimeout(vHideTimer.current)
+      vHideTimer.current = window.setTimeout(() => setVScrolling(false), V_SCROLLBAR_HIDE_MS)
+    }
   }, [])
   useEffect(() => {
     const el = scrollRef.current
@@ -499,6 +520,7 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
           onScroll={syncScroll}
           className={[
             styles.tableScroll,
+            vScrolling && styles.vScrolling,
             scrollPattern === 'scrollbar' && styles.alwaysScrollbar,
             scrollPattern === 'buttons'   && styles.hiddenScrollbar,
           ].filter(Boolean).join(' ')}
@@ -583,7 +605,9 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
                             <span className={styles.chevron}><Icon svg={isOpen ? chevronDownSvg : chevronRightSvg} /></span>
                             <span className={styles.groupName}>{g.name}</span>
                           </button>
-                          {/* Open meeting in a new tab (Figma Meetings 34408:329074). */}
+                          {/* Open meeting in a new tab (Figma Meetings 34408:329074) — not for the
+                              meeting the user is already on. */}
+                          {g.name !== currentMeeting && (
                           <Tooltip label="Open meeting" position="top">
                             <a
                               href="/meeting.html"
@@ -596,6 +620,7 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
                               <Icon svg={externalLinkSvg} />
                             </a>
                           </Tooltip>
+                          )}
                           <span className={styles.count}>{g.actions.length}</span>
                         </div>
                       </td>
@@ -608,7 +633,7 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
                           className={[styles.row, selected === a.id ? styles.rowSelected : ''].filter(Boolean).join(' ')}
                           onClick={() => { setCreating(null); setSelected(id => (id === a.id ? null : a.id)) }}
                         >
-                          <TableCell error={a.status === 'Overdue'} truncate className={styles.titleTd}>{a.title}</TableCell>
+                          <TableCell truncate className={styles.titleTd}>{a.title}</TableCell>
                           {shownCols.map(k => k === 'status' ? (
                             <TableCell key={k} badge={a.status} badgeColor={STATUS_COLOR[a.status]} className={styles.statusCell} />
                           ) : k === 'assignee' ? (
@@ -627,7 +652,7 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
                               className={styles.extraCol}
                             />
                           ) : k === 'due' ? (
-                            <TableCell key={k} error={a.status === 'Overdue'} className={styles.extraCol}>{formatDue(a.due)}</TableCell>
+                            <TableCell key={k} className={styles.extraCol}>{formatDue(a.due)}</TableCell>
                           ) : (
                             <TableCell key={k} className={styles.extraCol}>
                               {k === 'createdOn' ? formatDue(a.createdOn) : a.completedOn ? formatDue(a.completedOn) : '–'}
@@ -644,7 +669,7 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
                             />
                           </td>
                           {/* Phone: status • assignee under the title (replaces the columns). */}
-                          <td className={[styles.metaCell, a.status === 'Overdue' ? styles.metaOverdue : ''].filter(Boolean).join(' ')}>
+                          <td className={styles.metaCell}>
                             {a.status}<span className={styles.dot} aria-hidden="true" />{lead.name}{a.assignees.length > 1 ? ` +${a.assignees.length - 1}` : ''}
                           </td>
                         </tr>

@@ -126,6 +126,24 @@
   padding: 0 0 var(--space-24);
 }
 
+/* Table scrollbars.
+   Horizontal (Figma Meetings 34131:184860): a 6px rounded thumb with no track, pinned
+   to the bottom of the pane and always visible while the table can scroll sideways.
+   Styling ::-webkit-scrollbar turns off macOS overlay bars for both axes, so the
+   vertical thumb is kept transparent and shown only while scrolling (.vScrolling,
+   toggled from JS) or hovered — the standard overlay behaviour. */
+@supports not selector(::-webkit-scrollbar) {
+  .tableScroll { scrollbar-width: thin; scrollbar-color: var(--stone-600) transparent; }
+}
+.tableScroll::-webkit-scrollbar { height: var(--space-6); width: var(--space-6); }
+.tableScroll::-webkit-scrollbar-track,
+.tableScroll::-webkit-scrollbar-corner { background: transparent; }
+.tableScroll::-webkit-scrollbar-thumb { background: var(--stone-600); border-radius: var(--radius-full); }
+.tableScroll::-webkit-scrollbar-thumb:hover { background: var(--stone-700); }
+.tableScroll::-webkit-scrollbar-thumb:vertical { background: transparent; }
+.tableScroll.vScrolling::-webkit-scrollbar-thumb:vertical { background: var(--stone-600); }
+.tableScroll::-webkit-scrollbar-thumb:vertical:hover { background: var(--stone-700); }
+
 /* Test version — sticky horizontal scrollbar: always-visible track pinned to the pane bottom. */
 /* scrollbar-color would disable the ::-webkit-scrollbar styling (and bring back overlay bars), so Firefox only. */
 @supports not selector(::-webkit-scrollbar) {
@@ -407,7 +425,6 @@
     line-height: var(--line-height-base);
     color: var(--color-text-secondary);
   }
-  .row td.metaOverdue { color: var(--color-text-error); }
 }
 
 /* ── Drawer body — mirrors the Tasks drawer (Figma 11804:12188) ───── */

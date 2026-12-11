@@ -119,7 +119,7 @@ const USER = {
   userEmail: 'thompsonolivia@gmail.com',
 }
 
-export const MEETING_TITLE = 'Board of Directors / March 2026'
+export const MEETING_TITLE = 'Board of Directors / December 2026'
 
 type MeetingTab = 'meeting' | 'agenda' | 'board-book' | 'tasks' | 'minutes'
 
@@ -2643,10 +2643,13 @@ function MeetingDetailsTab() {
   )
 }
 
-export default function MeetingPage() {
+/** `lockedTab` pins the page to one tab: the other tabs still show hover but
+    clicking them does nothing (used by Test versions › Action log so testers
+    stay on the Action log). */
+export default function MeetingPage({ lockedTab }: { lockedTab?: MeetingTab } = {}) {
   const [navItem,   setNavItem]   = useState<NavMenuItemKey>('meetings')
   const [workspace, setWorkspace] = useState('star')
-  const [activeTab, setActiveTab] = useState<MeetingTab>('agenda')
+  const [activeTab, setActiveTab] = useState<MeetingTab>(lockedTab ?? 'agenda')
   /* Minutes share/approve state — lives here so the tab's status icon follows it. */
   const [minutesStatus, setMinutesStatus] = useState<MinutesStatus>('draft')
   /* Document opened from an attachment — shown in the Board book tab. */
@@ -2729,7 +2732,7 @@ export default function MeetingPage() {
         <Tabs
           tabs={TABS.map(t => (t.id === 'minutes' && minutesStatus === 'approved' ? { ...t, icon: checkCircleSvg } : t))}
           value={activeTab}
-          onChange={id => setActiveTab(id as MeetingTab)}
+          onChange={id => { if (!lockedTab) setActiveTab(id as MeetingTab) }}
           className={styles.tabsRoot}
         />
 
