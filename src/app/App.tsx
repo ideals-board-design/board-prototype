@@ -41,6 +41,7 @@ const PAGE_META: Record<Exclude<AppPage, 'tasks'>, { title: string; illustration
   reports:   { title: 'Reports',   illustration: 'presentation-report' },
   settings:  { title: 'Settings',  illustration: 'desktop-user'        },
   help:      { title: 'Help',      illustration: 'clipboard'           },
+  'recycle-bin': { title: 'Recycle bin', illustration: 'trash'     },
 }
 
 export default function App({
