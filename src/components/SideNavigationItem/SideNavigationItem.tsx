@@ -2,6 +2,7 @@
    Width: 240px, inner pad 12px, gap 16px, icon 24×24, text Inter Medium 15px/20px */
 
 import { navigation } from '../../icons/navigation'
+import { actions } from '../../icons/actions'
 import { Tooltip } from '../Tooltip/Tooltip'
 import styles from './SideNavigationItem.module.css'
 
@@ -12,6 +13,7 @@ export type NavMenuItemKey =
   | 'documents'
   | 'help'
   | 'meetings'
+  | 'recycle-bin'
   | 'reports'
   | 'search'
   | 'settings'
@@ -30,8 +32,16 @@ export interface SideNavigationItemProps {
   drawer?:   boolean
 }
 
+/* Items with no dedicated nav icon pair yet fall back to a DS action icon
+   (same glyph for default and hover/selected; colour comes from CSS). */
+const NAV_ICON_FALLBACK: Record<string, string> = {
+  'recycle-bin': actions.find(i => i.name === 'trash-alt')?.svg ?? '',
+}
+
 function getIcon(name: string) {
-  return navigation.find(i => i.name === name)?.svg ?? ''
+  const found = navigation.find(i => i.name === name)?.svg
+  if (found) return found
+  return NAV_ICON_FALLBACK[name.replace(/-(default|hover-selected)$/, '')] ?? ''
 }
 
 export function SideNavigationItem({ menuItem, label, selected, onClick, rail, drawer }: SideNavigationItemProps) {

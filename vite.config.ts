@@ -70,6 +70,7 @@ export default defineConfig({
         'board-book-page-nav': 'board-book-page-nav.html',
         'minutes-ai':       'minutes-ai.html',
         'action-log':       'action-log.html',
+        'recycle-bin':      'recycle-bin.html',
         vtt:              'vtt.html',
       },
     },
