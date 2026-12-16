@@ -1,0 +1,14 @@
+.root {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Language switch sits at the top-right of the report column */
+.langBar {
+  display: flex;
+  justify-content: flex-end;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: var(--space-24) var(--space-24) 0;
+  box-sizing: border-box;
+}

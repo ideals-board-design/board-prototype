@@ -37,7 +37,9 @@ const labelOf = (h: HTMLElement) => {
 /** Offset (px) under the scroll box's top edge at which a section counts as current. */
 const SPY_OFFSET = 96
 
-export default function ReportsPage({ initial, onOpenVersion, reports = CLASSIC_REPORTS }: {
+export default function ReportsPage({ initial, onOpenVersion, reports = CLASSIC_REPORTS, navTitle = 'Reports' }: {
+  /** Heading above the navigation list */
+  navTitle?: string
   initial?: string
   /** Passed to the Results page: its podium cards open a version's tab. */
   onOpenVersion?: (version: string) => void
@@ -62,7 +64,7 @@ export default function ReportsPage({ initial, onOpenVersion, reports = CLASSIC_
       })
     }
     setItems(next)
-  }, [])
+  }, [REPORTS])
 
   const scrollTo = useCallback((id: string) => {
     const box = scrollRef.current
@@ -93,7 +95,7 @@ export default function ReportsPage({ initial, onOpenVersion, reports = CLASSIC_
   return (
     <div className={styles.page}>
       <nav className={styles.nav} aria-label="Reports">
-        <span className={styles.navTitle}>Reports</span>
+        <span className={styles.navTitle}>{navTitle}</span>
         {REPORTS.map(r => (
           <div key={r.id} className={styles.group}>
             <button

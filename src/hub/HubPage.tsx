@@ -8,9 +8,10 @@
    - 'ai-assistant' → AI assistant flows (opened from the AI assistant row) */
 
 import { useState } from 'react'
-import { HubHeader } from './HubHeader'
+import { HubHeader, type HubTab } from './HubHeader'
 import { Button } from '../components/Button/Button'
 import { arrows } from '../icons/arrows'
+import ResearchPage from '../research/ResearchPage'
 import styles from './HubPage.module.css'
 
 const angleLeftSvg = arrows.find(i => i.name === 'angle-left-b')!.svg
@@ -157,12 +158,17 @@ const SORTED_FEATURES = [...FEATURES].sort((a, b) => a.name.localeCompare(b.name
 
 export default function HubPage() {
   const [view, setView] = useState<'list' | SubView>('list')
+  const [tab, setTab] = useState<HubTab>('prototype')
 
   return (
     <div className={styles.shell}>
-      <HubHeader />
+      <HubHeader activeTab={tab} onTabChange={t => { setTab(t); setView('list') }} />
 
-      {view === 'list' ? (
+      {tab === 'research' ? (
+        <div className={styles.researchPane}>
+          <ResearchPage />
+        </div>
+      ) : view === 'list' ? (
         <main className={styles.main}>
           <h1 className={styles.sectionTitle}>Prototypes</h1>
           <div className={styles.list}>

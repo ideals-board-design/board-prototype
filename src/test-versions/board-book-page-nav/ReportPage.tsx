@@ -50,7 +50,21 @@ function inline(text: string): ReactNode[] {
 const cells = (row: string) => row.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim())
 
 /* ── Block-level renderer ───────────────────────────────────────────────── */
-function renderMarkdown(md: string): ReactNode[] {
+/* Rich variant: status words in table cells become DS badges. */
+const CELL_BADGE: { re: RegExp; type: 'positive' | 'neutral' | 'danger' }[] = [
+  { re: /^(yes|так)$/i, type: 'positive' },
+  { re: /^(no|ні)(,|$)/i, type: 'danger' },
+  { re: /^(not verified|not shown|not demonstrated|не підтверджено|не показано|не продемонстровано)$/i, type: 'neutral' },
+]
+function cellContent(text: string, rich: boolean, first: boolean): ReactNode {
+  if (rich && !first) {
+    const hit = CELL_BADGE.find(b => b.re.test(text.trim()))
+    if (hit) return <BadgeStatus type={hit.type} label={text.trim()} />
+  }
+  return inline(text)
+}
+
+function renderMarkdown(md: string, navTitles?: string[], rich = false, images: Record<string, string> = {}): ReactNode[] {
   const lines = md.split('\n')
   const blocks: ReactNode[] = []
   let i = 0
@@ -66,7 +80,7 @@ function renderMarkdown(md: string): ReactNode[] {
       const sev = SEVERITY[title]
       const num = String(++section).padStart(2, '0')
       blocks.push(
-        <h2 key={k++} className={styles.h2} data-nav={`${num} · ${title}`}>
+        <h2 key={k++} className={styles.h2} data-nav={`${num} · ${navTitles?.[section - 1] ?? title}`}>
           <span className={styles.num}>{num}</span>
           {inline(title)}
           {sev && <BadgeStatus type={sev.type} label={sev.label} />}
@@ -75,10 +89,33 @@ function renderMarkdown(md: string): ReactNode[] {
       i++; continue
     }
 
+    if (/^!\[.*\]\(.+\)\s*$/.test(line)) {
+      const figs: { alt: string; src: string }[] = []
+      while (i < lines.length && /^!\[.*\]\(.+\)\s*$/.test(lines[i])) {
+        const m = lines[i].match(/^!\[(.*)\]\((.+?)\)\s*$/)!
+        figs.push({ alt: m[1], src: images[m[2]] ?? m[2] })
+        i++
+      }
+      blocks.push(
+        <div key={k++} className={styles.figures}>
+          {figs.map(f => (
+            <a key={f.src} className={styles.figure} href={f.src} target="_blank" rel="noreferrer">
+              <img className={styles.figureImg} src={f.src} alt={f.alt} loading="lazy" />
+              <span className={styles.figureCaption}>{f.alt}</span>
+            </a>
+          ))}
+        </div>,
+      )
+      continue
+    }
+
+    if (line.startsWith('### ')) { blocks.push(<h3 key={k++} className={styles.h3}>{inline(line.slice(4))}</h3>); i++; continue }
+    if (line.startsWith('#### ')) { blocks.push(<h4 key={k++} className={styles.h4}>{inline(line.slice(5))}</h4>); i++; continue }
+
     if (line.startsWith('>')) {
       const quote: string[] = []
       while (i < lines.length && lines[i].startsWith('>')) { quote.push(lines[i].replace(/^>\s?/, '')); i++ }
-      blocks.push(<blockquote key={k++} className={styles.quote}>{inline(quote.join(' '))}</blockquote>)
+      blocks.push(<blockquote key={k++} className={rich ? styles.callout : styles.quote}>{inline(quote.join(' '))}</blockquote>)
       continue
     }
 
@@ -90,7 +127,7 @@ function renderMarkdown(md: string): ReactNode[] {
         <div key={k++} className={styles.tableWrap}>
           <table className={styles.table}>
             <thead><tr>{cells(head).map((c, j) => <th key={j}>{inline(c)}</th>)}</tr></thead>
-            <tbody>{body.map((r, ri) => <tr key={ri}>{cells(r).map((c, j) => <td key={j}>{inline(c)}</td>)}</tr>)}</tbody>
+            <tbody>{body.map((r, ri) => <tr key={ri}>{cells(r).map((c, j) => <td key={j}>{cellContent(c, rich, j === 0)}</td>)}</tr>)}</tbody>
           </table>
         </div>,
       )
@@ -101,6 +138,35 @@ function renderMarkdown(md: string): ReactNode[] {
       const ordered = /^\d+\./.test(line)
       const items: string[] = []
       while (i < lines.length && /^(\d+\.|-)\s/.test(lines[i])) { items.push(lines[i].replace(/^(\d+\.|-)\s/, '')); i++ }
+      const labelled = rich && items.every(it => /^\*\*[^*]+\*\*/.test(it))
+      if (labelled && section === 0) {
+        blocks.push(
+          <dl key={k++} className={styles.meta}>
+            {items.map((it, j) => {
+              const m = it.match(/^\*\*([^*]+?):?\*\*\s*(.*)$/)!
+              return <div key={j} className={styles.metaRow}><dt>{m[1]}</dt><dd>{inline(m[2])}</dd></div>
+            })}
+          </dl>,
+        )
+        continue
+      }
+      if (labelled) {
+        const List = ordered ? 'ol' : 'ul'
+        blocks.push(
+          <List key={k++} className={styles.cards}>
+            {items.map((it, j) => {
+              const m = it.match(/^\*\*([^*]+?)\*\*\s*(.*)$/)!
+              return (
+                <li key={j} className={styles.card}>
+                  <span className={styles.cardTitle}>{ordered && <span className={styles.cardNum}>{j + 1}</span>}{m[1].replace(/[.:]$/, '')}</span>
+                  {m[2] && <span className={styles.cardText}>{inline(m[2])}</span>}
+                </li>
+              )
+            })}
+          </List>,
+        )
+        continue
+      }
       const List = ordered ? 'ol' : 'ul'
       blocks.push(<List key={k++} className={styles.list}>{items.map((it, j) => <li key={j}>{inline(it)}</li>)}</List>)
       continue
@@ -108,23 +174,37 @@ function renderMarkdown(md: string): ReactNode[] {
 
     const para: string[] = []
     while (i < lines.length && lines[i].trim() && !/^(#|>|\||\d+\.\s|-\s)/.test(lines[i])) { para.push(lines[i]); i++ }
-    blocks.push(<p key={k++} className={styles.p}>{inline(para.join(' '))}</p>)
+    const text = para.join(' ')
+    const lead = rich && /^\*\*[^*]+\*\*$/.test(text)
+    blocks.push(<p key={k++} className={lead ? styles.lead : styles.p}>{inline(text)}</p>)
   }
   return blocks
 }
 
-export default function ReportPage({ md = defaultMd, shots = DEFAULT_SHOTS }: { md?: string; shots?: { src: string; label: string }[] }) {
-  const blocks = useMemo(() => renderMarkdown(md), [md])
+export default function ReportPage({ md = defaultMd, shots = DEFAULT_SHOTS, navTitles, eyebrow, rich = false, images }: {
+  /** Image name → URL for `![caption](name)` blocks in the Markdown */
+  images?: Record<string, string>
+  /** Small uppercase label above the title (rich variant) */
+  eyebrow?: string
+  /** Reader-friendly layout: meta grid, cards, callouts, status badges */
+  rich?: boolean
+  md?: string
+  shots?: { src: string; label: string }[]
+  /** Side-navigation labels for the ## sections (default: the headings themselves) */
+  navTitles?: string[]
+}) {
+  const blocks = useMemo(() => renderMarkdown(md, navTitles, rich, images), [md, navTitles, rich, images])
   return (
-    <article className={styles.article}>
-      <div className={styles.gallery}>
+    <article className={[styles.article, rich ? styles.rich : ''].filter(Boolean).join(' ')}>
+      {eyebrow && <div className={styles.eyebrow}>{eyebrow}</div>}
+      {shots.length > 0 && <div className={styles.gallery}>
         {shots.map(s => (
           <figure key={s.label} className={styles.shot}>
             <img className={styles.shotImg} src={s.src} alt={`${s.label}, desktop 1280`} />
             <figcaption className={styles.shotCaption}>{s.label}</figcaption>
           </figure>
         ))}
-      </div>
+      </div>}
       {blocks}
     </article>
   )
