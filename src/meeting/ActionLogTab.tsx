@@ -30,7 +30,7 @@ import { fileFormat }      from '../icons/fileFormat'
 import { files }           from '../icons/files'
 import { dateTime }        from '../icons/dateTime'
 import {
-  SEED_GROUPS, STATUSES, STATUS_COLOR, USERS, NO_FILTERS,
+  SEED_GROUPS, STATUSES, STATUS_COLOR, USERS, NO_FILTERS, CURRENT_MEETING_GROUP_ID,
   filterGroups, hasFilters, formatDue, userById,
   type ActionGroup, type ActionItem, type ActionStatus, type ActionFilters,
 } from './actionLogData'
@@ -440,8 +440,9 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
                             <span className={styles.chevron}><Icon svg={isOpen ? chevronDownSvg : chevronRightSvg} /></span>
                             <span className={styles.groupName}>{g.name}</span>
                           </button>
-                          {/* Open meeting in a new tab (Figma Meetings 34408:329074). */}
-                          <Tooltip label="Open meeting" position="top">
+                          {/* Open meeting in a new tab (Figma Meetings 34408:329074) — not for the
+                              current meeting's own group: we're already on its page. */}
+                          {g.id !== CURRENT_MEETING_GROUP_ID && <Tooltip label="Open meeting" position="top">
                             <a
                               href="/meeting.html"
                               target="_blank"
@@ -452,7 +453,7 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
                             >
                               <Icon svg={externalLinkSvg} />
                             </a>
-                          </Tooltip>
+                          </Tooltip>}
                           <span className={styles.count}>{g.actions.length}</span>
                         </div>
                       </td>
@@ -490,16 +491,9 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
                               {k === 'createdOn' ? formatDue(a.createdOn) : a.completedOn ? formatDue(a.completedOn) : '–'}
                             </TableCell>
                           ))}
-                          {/* Row-hover "…" menu, in the trailing cell. */}
-                          <td className={styles.trailTd} onClick={e => e.stopPropagation()}>
-                            <ActionMenu
-                              className={styles.rowActions}
-                              size="m"
-                              tooltip="More"
-                              ariaLabel={`More options for ${a.title}`}
-                              items={[{ key: 'delete', label: 'Delete', icon: trashSvg, danger: true, onSelect: () => deleteItem(a.id) }]}
-                            />
-                          </td>
+                          {/* Trailing cell (keeps column alignment). No in-row actions in V1 —
+                              clicking the row opens the action drawer. */}
+                          <td className={styles.trailTd} />
                           {/* Phone: status • assignee under the title (replaces the columns). */}
                           <td className={[styles.metaCell, a.status === 'Overdue' ? styles.metaOverdue : ''].filter(Boolean).join(' ')}>
                             {a.status}<span className={styles.dot} aria-hidden="true" />{lead.name}{a.assignees.length > 1 ? ` +${a.assignees.length - 1}` : ''}
