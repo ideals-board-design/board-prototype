@@ -1,0 +1,1103 @@
+/* TemplateFlow — manual minutes template flow (modals, builder, rendered doc). */
+
+.icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  width: var(--space-20);
+  height: var(--space-20);
+  color: var(--color-icon-secondary);
+  /* Clicks land on the parent button, not on SVG paths that React may
+     replace mid-click when the row re-renders on mousedown (selection). */
+  pointer-events: none;
+}
+
+.icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* ------------------------------------------------------------ modal footers */
+
+.footerRight {
+  display: flex;
+  gap: var(--space-12);
+  justify-content: flex-end;
+}
+
+.footerSplit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.groupLabel {
+  padding: var(--space-8) var(--space-12) var(--space-4);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-xs);
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+/* ------------------------------------------------------------ 1 · apply */
+
+.applyModal {
+  max-width: 880px;
+}
+
+.applyBody {
+  display: flex;
+  min-height: 420px;
+  margin: 0 calc(-1 * var(--space-24));
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.templateList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 260px;
+  flex-shrink: 0;
+  padding: var(--space-16);
+  border-right: 1px solid var(--color-border);
+}
+
+.listGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-8);
+}
+
+.listGroup:first-child { margin-top: 0; }
+
+.listRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding-right: var(--space-4);
+  border-radius: var(--radius-sm);
+}
+
+.listRow:hover { background: var(--color-bg-hover); }
+
+/* Row "…" menu: shown on hover / keyboard focus / while its menu is open. */
+.rowMenu { opacity: 0; }
+
+.listRow:hover .rowMenu,
+.rowMenu:focus-within,
+.rowMenu:has([aria-expanded='true']) { opacity: 1; }
+
+.listItem {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-8) var(--space-12);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font: inherit;
+  font-size: var(--text-base);
+  line-height: var(--line-height-base);
+  text-align: left;
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+
+.listItem:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: -2px;
+}
+
+.listItemSelected,
+.listItemSelected:hover {
+  background: var(--color-bg-selected);
+  font-weight: var(--font-weight-medium);
+}
+
+.listEmpty {
+  padding: var(--space-4) var(--space-12);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.templatePreview {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-12);
+  min-width: 0;
+  padding: var(--space-16) var(--space-24);
+  background: var(--color-bg-page);
+}
+
+.previewHead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.previewName {
+  font-size: var(--text-md);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+.previewDesc {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.previewPage {
+  padding: var(--space-24);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-surface);
+}
+
+/* ------------------------------------------------------------ 2 · create / 4 · configure */
+
+.optionList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+}
+
+.optionCard {
+  display: flex;
+  align-items: center;
+  gap: var(--space-16);
+  padding: var(--space-16);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.optionCard:hover { background: var(--color-bg-hover); }
+
+.optionSelected,
+.optionSelected:hover {
+  border-color: var(--color-brand);
+  background: var(--color-bg-selected);
+}
+
+.optionIcon {
+  width: var(--space-24);
+  height: var(--space-24);
+  color: var(--color-icon-primary);
+}
+
+.optionText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.optionTitle {
+  flex: 1;
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+}
+
+.optionDesc {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.configBody {
+  display: flex;
+  gap: var(--space-24);
+}
+
+.configCol {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-12);
+}
+
+.configLabel {
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+.layoutCard {
+  gap: var(--space-12);
+  padding: var(--space-12);
+}
+
+/* ------------------------------------------------------------ 3 · builder */
+
+.builder {
+  position: fixed;
+  inset: 0;
+  z-index: 8000;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg-surface);
+}
+
+/* header — back · template name · Template badge */
+.topBar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-12) var(--space-24) var(--space-12) var(--space-16);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg-surface);
+}
+
+.nameField { width: 360px; margin-left: var(--space-8); }
+
+.topBarActions {
+  display: flex;
+  margin-left: auto;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+/* builder preview: a sheet running to the bottom edge (Figma B1–B10) */
+.previewSheet {
+  flex: 1 0 auto;
+  border-bottom: 0;
+}
+
+.columns {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+/* left panel — Fields / Blocks */
+.insertPanel {
+  display: flex;
+  flex-direction: column;
+  width: 280px;
+  flex-shrink: 0;
+  padding-bottom: var(--space-16);
+  overflow-y: auto;
+  border-right: 1px solid var(--color-border);
+  background: var(--color-bg-surface);
+}
+
+.segmentWrap { padding: var(--space-12) var(--space-24) 0; }
+.segment { width: 100%; }
+.segment > * { flex: 1; }
+
+.insertGroup {
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--space-16);
+}
+
+.panelGroupLabel {
+  padding: var(--space-16) var(--space-12) var(--space-8);
+  font-size: var(--text-sm);
+  line-height: var(--line-height-sm);
+  color: var(--color-text-secondary);
+}
+
+.fieldItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-8);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-base);
+  line-height: var(--line-height-base);
+  color: var(--color-text-primary);
+  cursor: grab;
+  user-select: none;
+}
+
+.fieldItem:hover { background: var(--color-bg-hover); }
+.fieldItem:active { cursor: grabbing; }
+
+.dragHandle {
+  width: var(--space-20);
+  height: var(--space-20);
+  flex-shrink: 0;
+  color: var(--color-icon-secondary);
+}
+
+.fieldItemLabel { flex: 1; min-width: 0; }
+
+/* + = DS tertiary neutral icon button (28px) centred in a 20px slot, as in
+   Figma «Agenda item (left panel)» → Hover on +; the row height stays 36px. */
+.fieldItemAdd {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-20);
+  height: var(--space-20);
+  opacity: 0;
+}
+
+.fieldItem:hover .fieldItemAdd,
+.fieldItemAdd:focus-within { opacity: 1; }
+
+/* the item while it is being dragged — component «Agenda item (left panel)» Drag:
+   white, brand border */
+.fieldItemDragging,
+.fieldItemDragging:hover {
+  border-color: var(--color-brand);
+  background: var(--color-bg-surface);
+}
+.fieldItemDragging .fieldItemAdd { opacity: 0; }
+
+/* the agenda layout already in the template — tick always visible */
+.fieldItemCurrent {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--color-brand);
+}
+.fieldItemCurrent button { color: inherit; }
+
+
+/* drag image — the "drag" state: white, brand border */
+.dragGhost {
+  position: fixed;
+  top: -1000px;
+  left: -1000px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  border: 1px solid var(--color-brand);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  pointer-events: none;
+}
+
+.dragGhostChip { padding: var(--space-4) var(--space-8); }
+.dragGhostChip .dragGhostDesc { display: none; }
+.dragGhostBlock { width: 300px; padding: var(--space-8) var(--space-12); }
+
+.dragGhostTitle {
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-sm);
+}
+
+.dragGhostBlock .dragGhostTitle { font-weight: var(--font-weight-semibold); }
+
+.dragGhostDesc {
+  font-size: var(--text-xs);
+  line-height: var(--line-height-xs);
+  color: var(--color-text-secondary);
+}
+
+/* right side — editor + preview, footer underneath */
+.workArea {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.workColumns {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.editorCol {
+  display: flex;
+  flex: 3 1 0;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.editorCanvas {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-16);
+  overflow-y: auto;
+  background: var(--stone-200);
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  max-width: 640px;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: var(--space-40);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-surface);
+  cursor: text; /* the whole page is an editing surface */
+}
+
+.dropIndicator {
+  height: 0;
+  margin: calc(-1 * var(--space-6)) 0;
+  border-top: 2px solid var(--color-brand);
+}
+
+.pageEmpty {
+  padding: var(--space-40) 0;
+  font-size: var(--text-sm);
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+
+
+.line {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: var(--space-24);
+  padding: 0 var(--space-8);
+  margin: 0 calc(-1 * var(--space-8));
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+}
+
+/* Lines are document text: no hover fill, no selection frame. The caret is the
+   only editing affordance (like any text editor); chips and the Agenda block
+   carry their own selected states. */
+
+.line_section { margin-top: var(--space-12); }
+.line_agenda { margin-top: var(--space-12); }
+
+.lineBody {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8) var(--space-16);
+  min-width: 0;
+}
+
+.lineActions {
+  position: absolute;
+  top: 50%;
+  right: calc(-1 * var(--space-40));
+  display: flex;
+  gap: var(--space-2);
+  transform: translateY(-50%);
+  opacity: 0;
+}
+
+.line:hover .lineActions,
+.lineSelected .lineActions,
+.line:focus-within .lineActions { opacity: 1; }
+
+.editable {
+  min-width: var(--space-16);
+  border-radius: var(--radius-xs);
+  outline: none;
+  color: var(--color-text-primary);
+  cursor: text;
+}
+
+
+.editable:empty::before {
+  content: attr(data-placeholder);
+  color: var(--color-text-disabled);
+}
+
+
+.headingText {
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-lg);
+}
+
+.sectionText {
+  font-size: var(--text-md);
+  font-weight: var(--font-weight-medium);
+}
+
+.plainText {
+  flex: 1;
+  font-size: var(--text-sm);
+}
+
+.part {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.partLabel {
+  font-size: var(--text-sm);
+}
+
+/* An empty label is just absent text — no "Label" placeholder, no gap. */
+.partLabel:empty::before { content: none; }
+.partLabel:empty:not(:focus) { min-width: 0; }
+
+/* field chip — Figma «Template field chip» (34800:1070816).
+   Default: dashed · Hover: green-50 fill · Selected (focus): solid border + ×.
+   Default/Hover reserve the × width (16 + gap 4) as a transparent margin to the
+   right, so the chip grows into it on select and nothing around it shifts. */
+.chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-right: var(--space-20); /* × 16 + gap 4 */
+  padding: var(--space-2) var(--space-6);
+  border: 1px dashed var(--color-brand);
+  border-radius: var(--radius-sm);
+  background: var(--color-brand-subtle);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-sm);
+  color: var(--color-text-brand);
+  outline: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.chip:hover { background: var(--color-brand-light); }
+
+.chip:focus,
+.chip:focus-within,
+.chipActive {
+  margin-right: 0;
+  border-style: solid;
+  background: var(--color-brand-subtle);
+}
+
+/* the × (with its tooltip wrapper) only exists in the selected chip */
+.chip > * { display: none; }
+.chip:focus > *,
+.chip:focus-within > *,
+.chipActive > * { display: flex; }
+
+/* just inserted: selected look, but the settings popover waits for a click */
+.chipActive:not(:focus-within) > .chipPopover { display: none; }
+
+.chipRemove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-16);
+  height: var(--space-16);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--color-icon-secondary);
+  cursor: pointer;
+}
+
+.chipRemove .icon {
+  width: var(--space-16);
+  height: var(--space-16);
+  color: inherit;
+}
+
+.chipRemove:hover { color: var(--color-icon-primary); }
+
+/* Agenda items — WYSIWYG block (Figma Section 10 · Variant B).
+   Shows the structure every agenda item gets; dashed = repeating region.
+   Selected: solid border, subtle fill and a floating toolbar above. */
+.agendaBlock {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-12);
+  border: 1px dashed var(--color-brand);
+  border-radius: var(--radius-sm);
+  outline: none;
+  cursor: pointer;
+}
+
+.agendaBlock:hover { background: var(--color-brand-subtle); }
+
+.agendaBlock:focus-visible,
+.agendaBlockSelected {
+  border-style: solid;
+  background: var(--color-brand-subtle);
+}
+
+.agendaRepeat {
+  font-size: var(--text-xs);
+  line-height: var(--line-height-xs);
+  color: var(--color-text-secondary);
+}
+
+.agendaItemHead {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+  font-size: var(--text-md);
+  font-weight: var(--font-weight-semibold);
+}
+
+.agendaEmptyParts {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.agendaTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.agendaTable th,
+.agendaTable td {
+  padding: var(--space-4) var(--space-8);
+  border: 1px solid var(--color-border);
+  text-align: left;
+}
+
+.agendaTable th {
+  width: 120px;
+  background: var(--color-bg-page);
+  font-weight: var(--font-weight-semibold);
+}
+
+.agendaPara {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.agendaOutlineRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding-left: var(--space-16);
+  font-size: var(--text-sm);
+}
+
+.agendaOutlineNum { color: var(--color-text-secondary); }
+
+.signRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-40);
+}
+
+.signStacked {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.signLine {
+  display: inline-flex;
+  align-items: baseline;
+  font-size: var(--text-sm);
+}
+
+/* who signs — editable text, underlined while empty so it is clearly a slot */
+.signLabel {
+  min-width: var(--space-24);
+  font-size: var(--text-sm);
+  cursor: text;
+}
+
+.signLabel:empty { border-bottom: 1px dashed var(--color-border-strong); }
+
+.wrapRow { flex-wrap: wrap; row-gap: var(--space-4); }
+
+.inlinePair {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+/* column headers of horizontal tables (actions): same weight, no fixed width */
+.agendaTable .colHead,
+.itemTable .colHead { width: auto; }
+
+.docList {
+  margin: 0;
+  padding-left: var(--space-20);
+  font-size: var(--text-base);
+  line-height: var(--line-height-base);
+}
+
+/* chips inside the block are part of the picture, not separate targets */
+.chipStatic {
+  margin-right: 0;
+  cursor: inherit;
+}
+
+.chipStatic:hover { background: var(--color-brand-subtle); }
+
+/* floating toolbar of the selected block */
+.blockToolbar {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--space-6));
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-surface);
+  box-shadow: var(--elevation-100);
+  cursor: default;
+}
+
+.blockToolbarLabel {
+  padding: 0 var(--space-4) 0 var(--space-8);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.toolbarDivider {
+  width: 1px;
+  height: var(--space-24);
+  margin: 0 var(--space-2);
+  background: var(--color-border);
+}
+
+.partsWrap { position: relative; display: inline-flex; }
+
+/* popovers — field settings & agenda parts */
+.chipPopover,
+.partsPopover {
+  position: absolute;
+  top: calc(100% + var(--space-6));
+  z-index: 6;
+  flex-direction: column;
+  gap: var(--space-16);
+  width: 280px;
+  padding: var(--space-16);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-surface);
+  box-shadow: var(--elevation-100);
+  font-weight: var(--font-weight-regular);
+  color: var(--color-text-primary);
+  text-align: left;
+  cursor: default;
+  user-select: text;
+}
+
+.chipPopover { left: 0; }
+
+.partsPopover {
+  right: 0;
+  display: flex;
+  gap: var(--space-8);
+  padding: var(--space-12) var(--space-4) var(--space-8);
+}
+
+.popHead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.partsPopover .popHead { padding: 0 var(--space-12) var(--space-4); }
+
+.popTitle {
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.popDesc,
+.popLabel {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.popLabel { font-weight: var(--font-weight-semibold); color: var(--color-text-primary); }
+
+.popGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.partsList { display: flex; flex-direction: column; }
+
+.partRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-6) var(--space-8);
+  border-radius: var(--radius-sm);
+  cursor: grab;
+}
+
+.partRow:hover { background: var(--color-bg-hover); }
+
+/* preview */
+.previewPanel {
+  display: flex;
+  flex: 2 1 0;
+  flex-direction: column;
+  min-width: 400px;
+  border-left: 1px solid var(--color-border);
+  background: var(--color-bg-surface);
+}
+
+.previewBar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-8);
+  /* same height and divider as the editor toolbar next to it (48 + 1px) */
+  padding: var(--space-14) var(--space-16);
+  border-bottom: 1px solid var(--color-border);
+  font-size: var(--text-sm);
+  line-height: var(--line-height-sm);
+  color: var(--color-text-secondary);
+}
+
+.previewScroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--space-16) var(--space-16) 0;
+  overflow-y: auto;
+  background: var(--stone-200);
+}
+
+/* footer — under editor + preview */
+.builderFooter {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-8);
+  padding: var(--space-12) var(--space-16);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg-surface);
+}
+
+
+/* ------------------------------------------------------------ rendered document */
+
+.document {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  color: var(--color-text-primary);
+}
+
+.docTitle {
+  margin: 0 0 var(--space-8);
+  font-size: var(--text-xl);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-xl);
+}
+
+.docSection {
+  margin: var(--space-16) 0 0;
+  font-size: var(--text-md);
+  font-weight: var(--font-weight-semibold);
+}
+
+.docPara {
+  margin: 0;
+  font-size: var(--text-base);
+  line-height: var(--line-height-base);
+}
+
+.docPart { margin-right: var(--space-16); }
+
+.agendaItem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  margin-top: var(--space-16);
+}
+
+.itemTitle {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--font-weight-semibold);
+}
+
+.itemTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-base);
+}
+
+.itemTable th,
+.itemTable td {
+  padding: var(--space-8);
+  border: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.itemTable th {
+  width: 140px;
+  background: var(--color-bg-page);
+  font-weight: var(--font-weight-semibold);
+}
+
+.outline {
+  margin: var(--space-16) 0 0;
+  padding-left: var(--space-20);
+  font-size: var(--text-base);
+  line-height: var(--line-height-base);
+}
+
+.outline ul {
+  margin: var(--space-4) 0 var(--space-8);
+  padding-left: var(--space-20);
+}
+
+.outlineTitle { font-weight: var(--font-weight-semibold); }
+
+/* Compact: preview panes */
+/* the preview line that matches the selection in the editor */
+.docHighlight {
+  margin: 0 calc(-1 * var(--space-4));
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--color-brand-subtle);
+}
+
+.compact { gap: var(--space-4); }
+.compact .docTitle { font-size: var(--text-md); line-height: var(--line-height-md); margin-bottom: var(--space-4); }
+.compact .docSection,
+.compact .itemTitle { font-size: var(--text-sm); }
+.compact .docPara,
+.compact .itemTable,
+.compact .outline,
+.compact .docList { font-size: var(--text-xs); line-height: var(--line-height-xs); }
+.compact .itemTable th,
+.compact .itemTable td { padding: var(--space-4) var(--space-6); }
+.compact .itemTable th { width: 88px; }
+.compact .docSection,
+.compact .agendaItem,
+.compact .outline { margin-top: var(--space-8); }
+
+/* ── 2a–2d · Upload a file → AI generates ─────────────────── */
+
+.uploadBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
+
+.uploadLede {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-32) var(--space-16);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  text-align: center;
+  transition: border-color var(--dur-snap) var(--ease-out), background var(--dur-snap) var(--ease-out);
+}
+
+.dropActive {
+  border-color: var(--color-border-focus);
+  background: var(--color-brand-subtle);
+}
+
+.dropIcon {
+  width: var(--space-32);
+  height: var(--space-32);
+  color: var(--color-icon-primary);
+}
+
+.dropLabel {
+  margin: 0 0 var(--space-8);
+  font-size: var(--text-base);
+  color: var(--color-text-primary);
+}
+
+.uploadHint {
+  margin: calc(var(--space-8) * -1) 0 0;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.fileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.fileRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-10) var(--space-8) var(--space-16);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.fileIcon {
+  flex-shrink: 0;
+  width: var(--space-24);
+  height: var(--space-24);
+}
+
+/* middle ellipsis: the head shrinks with "…", the tail stays whole */
+.fileName {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-base);
+  color: var(--color-text-primary);
+  white-space: nowrap;
+}
+
+.fileNameHead {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fileNameTail {
+  flex-shrink: 0;
+}
+
+.generating {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-32) 0;
+  text-align: center;
+}
+
+.generatingSpinner {
+  width: var(--space-40);
+  height: var(--space-40);
+  margin-bottom: var(--space-8);
+  color: var(--color-icon-brand);
+  animation: tplSpin 0.8s linear infinite;
+}
+
+.generatingTitle {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+}
+
+@keyframes tplSpin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .generatingSpinner { animation-duration: 2.4s; }
+}

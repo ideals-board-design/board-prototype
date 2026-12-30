@@ -22,7 +22,11 @@
      table-row-properties
    - table-column-insert-before, table-column-insert-after,
      table-column-delete
-   - table-delete, cut, paste (copy uses the DS "copy" icon). */
+   - table-delete, cut, paste (copy uses the DS "copy" icon).
+
+   Minutes selection bubble (template-minutes test page):
+   - strikethrough: S with a horizontal bar through it.
+   - code: inline code — </> brackets. */
 export const custom: { name: string; svg: string }[] = [
   {
     name: 'superscript',
@@ -123,5 +127,13 @@ export const custom: { name: string; svg: string }[] = [
   {
     name: 'paste',
     svg: `<svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"> <rect x="4" y="3.75" width="12" height="13.5" rx="1.25" stroke="currentColor" stroke-width="1.5"/> <rect x="7.5" y="2.25" width="5" height="3" rx="0.75" fill="currentColor"/> <path d="M7.25 9.75H12.75M7.25 13H11" stroke="currentColor" stroke-width="1.5"/> </svg>`,
+  },
+  {
+    name: 'strikethrough',
+    svg: `<svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"> <path d="M14.5 5.5 C14 3.9 12.4 3 10.2 3 C7.6 3 5.8 4.3 5.8 6.2 C5.8 7.4 6.5 8.3 7.8 9" stroke="currentColor" stroke-width="1.5"/> <path d="M12.6 11.5 C13.7 12.1 14.2 12.9 14.2 13.9 C14.2 15.8 12.4 17 9.8 17 C7.4 17 5.7 16 5.2 14.2" stroke="currentColor" stroke-width="1.5"/> <path d="M2.5 10.25 H17.5" stroke="currentColor" stroke-width="1.5"/> </svg>`,
+  },
+  {
+    name: 'code',
+    svg: `<svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"> <path d="M6.5 5.5 L2 10 L6.5 14.5" stroke="currentColor" stroke-width="1.5"/> <path d="M13.5 5.5 L18 10 L13.5 14.5" stroke="currentColor" stroke-width="1.5"/> <path d="M11.5 3.5 L8.5 16.5" stroke="currentColor" stroke-width="1.5"/> </svg>`,
   },
 ]

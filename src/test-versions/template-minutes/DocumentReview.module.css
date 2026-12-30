@@ -1,0 +1,284 @@
+/* Document review flow — local styles (not DS). The drawer chrome comes from
+   the shared Drawer; this file styles the footer menu, status line and form. */
+
+/* ── Footer "Request ▾" menu ─────────────────────────── */
+
+.requestWrap {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.menu {
+  position: fixed;
+  z-index: 9500;
+  min-width: 236px;
+  padding: var(--space-4);
+  background: var(--color-bg-surface);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elevation-100);
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  width: 100%;
+  padding: var(--space-8) var(--space-12);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  cursor: pointer;
+  font-family: var(--font-family);
+  font-size: var(--text-base);
+  line-height: var(--line-height-base);
+  color: var(--color-text-primary);
+  text-align: left;
+  transition: background var(--dur-snap) var(--ease-out);
+}
+.menuItem:hover,
+.menuItem:focus-visible { background: var(--color-bg-hover-fill); outline: none; }
+.menuItem:active        { background: var(--color-bg-hover-fill-strong); }
+
+.menuIcon {
+  display: flex;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  color: var(--color-icon-primary);
+}
+.menuIcon svg { width: 100%; height: 100%; }
+
+/* ── Status line above the footer ────────────────────── */
+
+.reviewLine {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-12) var(--space-32);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--text-base);
+  color: var(--color-text-primary);
+}
+
+.access {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  margin: 0 var(--space-16);
+}
+
+/* ── Drawer form ─────────────────────────────────────
+   Geometry from Figma (Document review drawer, 34653-81372):
+   Context  — 8px top, no horizontal (children own their insets)
+   Form     — padding 0 18 0 16, 24px between fields
+   Field    — title 20 (text inset 8) · 2 · control 32 (description 28)
+   Reviewer — rows 32, 2px apart; avatar inset 8; 32×32 row actions
+   Attachments — 24px below the form, padding 8 24 0, label · 8 · row 32 */
+
+/* The shared Drawer pads its body by 24px; this form sets its own insets. */
+.body {
+  padding: 0;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+  padding: var(--space-8) 0;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+  padding: 0 var(--space-18) 0 var(--space-16);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.labelRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  padding: 0 var(--space-6) 0 var(--space-8);
+}
+
+.label {
+  font-size: var(--text-base);
+  font-weight: 500;
+  line-height: var(--line-height-base);
+  color: var(--color-text-primary);
+}
+.field > .label { padding: 0 var(--space-8); }
+
+.counter {
+  font-size: var(--text-base);
+  font-weight: 500;
+  line-height: var(--line-height-base);
+  color: var(--color-text-primary);
+}
+
+/* No-border DatePicker is fit-content by default; the form row spans the column. */
+.fullWidth,
+.fullWidth > div {
+  width: 100%;
+}
+
+/* Reviewers list ---------------------------------------------------------- */
+
+.people {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  height: 32px;
+  padding-left: var(--space-8);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-base);
+  color: var(--color-text-primary);
+  transition: background var(--dur-snap) var(--ease-out);
+}
+.person:hover,
+.person:focus-within { background: var(--color-bg-hover-fill); }
+
+.personName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Remove / complete-for actions appear on row hover or keyboard focus. */
+.personActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  opacity: 0;
+  transition: opacity var(--dur-snap) var(--ease-out);
+}
+.person:hover .personActions,
+.person:focus-within .personActions { opacity: 1; }
+
+/* Tertiary icon button: 32×32 in reviewer rows, 28×28 in the attachment row. */
+.rowBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  padding: var(--space-6);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-icon-secondary);
+  cursor: pointer;
+  transition: background var(--dur-snap) var(--ease-out), color var(--dur-snap) var(--ease-out);
+}
+.rowBtnS {
+  width: 28px;
+  height: 28px;
+  padding: var(--space-4);
+}
+.rowBtn:hover  { background: var(--color-bg-hover-fill); color: var(--color-icon-primary); }
+.rowBtn:active { background: var(--color-bg-hover-fill-strong); }
+.rowBtn:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 1px; }
+.rowBtn svg { width: 20px; height: 20px; }
+
+/* Completed reviewer: green check centred in the 32×32 action slot. */
+.done {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  color: var(--color-icon-brand);
+  border-radius: var(--radius-sm);
+}
+.done svg { width: 20px; height: 20px; }
+.done:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: -2px; }
+
+/* Description: no-border single-line (28px) field — TextArea has no no-border
+   variant, so strip the box and set 4/8 padding around the 20px line. */
+.descTA > div {
+  box-shadow: none;
+  background: transparent;
+}
+.descTA > div:hover,
+.descTA > div:focus-within {
+  box-shadow: none;
+  background: var(--color-bg-hover-fill);
+}
+.form .descTA textarea {
+  min-height: 28px;
+  padding: var(--space-4) var(--space-8);
+  line-height: var(--line-height-base);
+}
+
+/* Attachments ------------------------------------------------------------- */
+
+.attachments {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-24) 0;
+}
+.attachments > .label { padding: 0; }
+
+.attachment {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  height: 32px;
+  box-sizing: border-box;
+  padding: 0 var(--space-2) 0 var(--space-8);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.fileIcon {
+  display: flex;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+}
+.fileIcon svg { width: 100%; height: 100%; }
+
+.fileName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-base);
+  color: var(--color-text-primary);
+}
+
+.renameInput {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-2) var(--space-4);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-hover);
+  font-family: var(--font-family);
+  font-size: var(--text-base);
+  color: var(--color-text-primary);
+  outline: none;
+}
