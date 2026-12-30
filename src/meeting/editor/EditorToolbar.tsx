@@ -236,9 +236,11 @@ export interface EditorToolbarProps {
   docRef: RefObject<HTMLElement | null>
   contentsOpen: boolean
   onToggleContents: () => void
+  /** Optional extra controls at the right end of the bar, before ⋯ (e.g. Comments). */
+  trailing?: ReactNode
 }
 
-export function EditorToolbar({ docRef, contentsOpen, onToggleContents }: EditorToolbarProps) {
+export function EditorToolbar({ docRef, contentsOpen, onToggleContents, trailing }: EditorToolbarProps) {
   const [st, setSt] = useState<EditorState>(EMPTY_STATE)
   const [menu, setMenu] = useState<MenuKey | null>(null)
   const [sub, setSub] = useState<'insert' | 'cell' | 'row' | 'column' | null>(null)
@@ -305,12 +307,14 @@ export function EditorToolbar({ docRef, contentsOpen, onToggleContents }: Editor
     return () => ro.disconnect()
   }, [])
 
+  const hasTrailing = !!trailing
   useLayoutEffect(() => {
     const measure = measureRef.current
     if (!measure) return
     const widths = Array.from(measure.children).map(c => (c as HTMLElement).offsetWidth)
     /* Contents (left) and ⋯ (right) get equal side columns so the tools stay centred. */
-    const avail = barW - BAR_PAD_X * 2 - (MORE_W + GROUP_GAP) * 2
+    const trailW = hasTrailing ? MORE_W + 2 : 0   /* one icon button + 2px group gap */
+    const avail = barW - BAR_PAD_X * 2 - (MORE_W + trailW + GROUP_GAP) * 2
     let used = 0
     let n = 0
     for (const w of widths) {
@@ -320,7 +324,7 @@ export function EditorToolbar({ docRef, contentsOpen, onToggleContents }: Editor
       n++
     }
     setVisible(n)
-  }, [barW, tier])
+  }, [barW, tier, hasTrailing])
 
   /** Runs a command on the document, then re-reads the state. */
   const act = (fn: (root: HTMLElement) => void, close = true) => () => {
@@ -789,6 +793,7 @@ export function EditorToolbar({ docRef, contentsOpen, onToggleContents }: Editor
         <div className={[styles.group, styles.sideStart].join(' ')}>{group('contents', [], 'bar')}</div>
         <div className={styles.tools}>{render('bar', inBar)}</div>
         <div className={[styles.group, styles.moreGroup, styles.wrap].join(' ')}>
+          {trailing}
           {btn('More', I.more, () => { setMenu(null); setSub(null); setMsub(null); setDrawer(d => !d) }, { active: drawer })}
           {drawer && moreMenu()}
         </div>

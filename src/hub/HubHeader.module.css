@@ -12,6 +12,18 @@
   box-sizing: border-box;
 }
 
+/* Logo + tabs group */
+.left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-48);
+  align-self: stretch;
+}
+
+/* Tabs sit flush with the header's bottom border */
+.tabs { align-self: stretch; }
+.tabs > div { height: 100%; border-bottom: none; }
+
 /* Logo link — no underline, resets anchor styles */
 .logoLink {
   display: inline-flex;

@@ -119,22 +119,22 @@ const USER = {
   userEmail: 'thompsonolivia@gmail.com',
 }
 
-export const MEETING_TITLE = 'Board of Directors / December 2026'
+export const MEETING_TITLE = 'Board of Directors / February 2027'
 
-type MeetingTab = 'meeting' | 'agenda' | 'board-book' | 'tasks' | 'minutes'
+export type MeetingTab = 'meeting' | 'agenda' | 'board-book' | 'tasks' | 'minutes'
 
 const TABS: TabItem[] = [
   { id: 'meeting',    label: 'Meeting',    icon: checkCircleSvg },
   { id: 'agenda',     label: 'Agenda',     icon: draftCircleSvg },
   { id: 'board-book', label: 'Board book', icon: draftCircleSvg },
-  { id: 'tasks',      label: 'Action log' },
   { id: 'minutes',    label: 'Minutes',    icon: draftCircleSvg },
+  { id: 'tasks',      label: 'Action log' },
 ]
 
 const PAST_MEETINGS: DropdownSelectableOption[] = [
-  { value: 'feb-2026', label: 'Board of Directors / February 2026', secondaryText: 'Feb 2026' },
-  { value: 'jan-2026', label: 'Board of Directors / January 2026',  secondaryText: 'Jan 2026' },
-  { value: 'dec-2025', label: 'Audit Committee / December 2025',    secondaryText: 'Dec 2025' },
+  { value: 'jan-2027', label: 'Board of Directors / January 2027',  secondaryText: 'Jan 2027' },
+  { value: 'dec-2026', label: 'Board of Directors / December 2026', secondaryText: 'Dec 2026' },
+  { value: 'nov-2026', label: 'Audit Committee / November 2026',    secondaryText: 'Nov 2026' },
 ]
 
 /* Meeting participants — presenter picker's suggestion list. Value = the
@@ -323,13 +323,13 @@ const PREVIEW_ITEMS: AgendaItem[] = [
     durationMin: 5,
     purpose:     'approval',
     presenters:  [{ name: 'Alexander Anderson', avatar: 'https://i.pravatar.cc/40?img=12' }],
-    description: 'The minutes from the Board meeting held on January 20, 2026 were distributed to members on January 27, 2026. No amendments have been submitted to the Company Secretary prior to this meeting. Members will be invited to raise any final corrections before approval.',
+    description: 'The minutes from the Board meeting held on January 20, 2027 were distributed to members on January 27, 2027. No amendments have been submitted to the Company Secretary prior to this meeting. Members will be invited to raise any final corrections before approval.',
     motions: [
-      'That the minutes of the meeting held on 20 January 2026 be approved.',
-      'That the minutes of the Board of Directors meeting held on 20 January 2026, having been previously circulated to all members and with no further amendments submitted, be approved and adopted as a true and accurate record of the proceedings.',
+      'That the minutes of the meeting held on 20 January 2027 be approved.',
+      'That the minutes of the Board of Directors meeting held on 20 January 2027, having been previously circulated to all members and with no further amendments submitted, be approved and adopted as a true and accurate record of the proceedings.',
     ],
     attachments: [
-      { id: 'p-att-1', name: 'Board of Directors January 20, 2026.pdf', format: 'pdf',  status: 'ready' },
+      { id: 'p-att-1', name: 'Board of Directors January 20, 2027.pdf', format: 'pdf',  status: 'ready' },
       { id: 'p-att-2', name: 'Results 2026', format: 'link', status: 'ready', url: 'https://example.com/results-2026' },
     ],
   },
@@ -352,7 +352,7 @@ const BLANK_BUILDER_ITEMS: AgendaItem[] = [
     /* Seeded so the attachments ready / reorder / menu states are visible
        without a manual upload first. */
     attachments: [
-      { id: 'att-1', name: 'Board of Directors January 20, 2026.pdf', format: 'pdf',  status: 'ready' },
+      { id: 'att-1', name: 'Board of Directors January 20, 2027.pdf', format: 'pdf',  status: 'ready' },
       { id: 'att-2', name: 'Results 2026', format: 'link', status: 'ready', url: 'https://example.com/results-2026' },
     ],
   },
@@ -2643,10 +2643,17 @@ function MeetingDetailsTab() {
   )
 }
 
-/** `lockedTab` pins the page to one tab: the other tabs still show hover but
+/** Test-version hooks: `enabledTabs` locks the other tabs (shown disabled; default: all);
+    `minutesTab` swaps in a copy of the Minutes tab;
+    `lockedTab` pins the page to one tab: the other tabs still show hover but
     clicking them does nothing (used by Test versions › Action log so testers
     stay on the Action log). */
-export default function MeetingPage({ lockedTab }: { lockedTab?: MeetingTab } = {}) {
+export default function MeetingPage({ enabledTabs, minutesTab: Minutes = MinutesTab, lockedTab }: {
+  enabledTabs?: MeetingTab[]
+  minutesTab?: typeof MinutesTab
+  lockedTab?: MeetingTab
+} = {}) {
+  const isEnabled = (id: MeetingTab) => !enabledTabs || enabledTabs.includes(id)
   const [navItem,   setNavItem]   = useState<NavMenuItemKey>('meetings')
   const [workspace, setWorkspace] = useState('star')
   const [activeTab, setActiveTab] = useState<MeetingTab>(lockedTab ?? 'agenda')
@@ -2665,7 +2672,10 @@ export default function MeetingPage({ lockedTab }: { lockedTab?: MeetingTab } = 
   /* Never leave the drawer stuck open when the layout grows back to the rail. */
   useEffect(() => { if (tier !== 'mobile') setNavOpen(false) }, [tier])
 
-  const openInBoardBook = (name: string) => { setBoardBookDoc(name); setActiveTab('board-book') }
+  const openInBoardBook = (name: string) => {
+    if (!isEnabled('board-book')) return
+    setBoardBookDoc(name); setActiveTab('board-book')
+  }
   /* "View Boardbook" from the agenda — open the board book at its first page. */
 
   const onMenuClick = tier === 'mobile' ? () => setNavOpen(true) : undefined
@@ -2730,7 +2740,11 @@ export default function MeetingPage({ lockedTab }: { lockedTab?: MeetingTab } = 
         />
 
         <Tabs
-          tabs={TABS.map(t => (t.id === 'minutes' && minutesStatus === 'approved' ? { ...t, icon: checkCircleSvg } : t))}
+          tabs={TABS.map(t => ({
+            ...t,
+            ...(t.id === 'minutes' && minutesStatus === 'approved' ? { icon: checkCircleSvg } : {}),
+            ...(isEnabled(t.id as MeetingTab) ? {} : { disabled: true }),
+          }))}
           value={activeTab}
           onChange={id => { if (!lockedTab) setActiveTab(id as MeetingTab) }}
           className={styles.tabsRoot}
@@ -2743,7 +2757,7 @@ export default function MeetingPage({ lockedTab }: { lockedTab?: MeetingTab } = 
             <BoardBookReadingViewer toolsIn="single" borderlessDocSelect railTools initialDocName={boardBookDoc} />
           )}
           {activeTab === 'tasks' && <ActionLogTab currentMeeting={MEETING_TITLE} drawerContainer={drawerSlot} />}
-          {activeTab === 'minutes' && <MinutesTab initialStatus={minutesStatus} onStatusChange={setMinutesStatus} />}
+          {activeTab === 'minutes' && <Minutes initialStatus={minutesStatus} onStatusChange={setMinutesStatus} />}
         </div>
       </main>
 

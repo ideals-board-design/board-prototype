@@ -16,13 +16,15 @@ export function HubHeader({ activePage }: HubHeaderProps) {
 
   return (
     <header className={styles.header}>
-      <a href="/" className={styles.logoLink} aria-label="Board home">
-        <span
-          className={styles.logo}
-          dangerouslySetInnerHTML={{ __html: logoSvg }}
-          aria-hidden
-        />
-      </a>
+      <div className={styles.left}>
+        <a href="/" className={styles.logoLink} aria-label="Board home">
+          <span
+            className={styles.logo}
+            dangerouslySetInnerHTML={{ __html: logoSvg }}
+            aria-hidden
+          />
+        </a>
+      </div>
 
       <nav className={styles.nav} aria-label="Utilities">
         <button

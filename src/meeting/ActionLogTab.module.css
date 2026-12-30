@@ -213,10 +213,6 @@
 .colTrail       { width: var(--w-trail); }
 .trailTh        { padding: 0; }
 .row td.trailTd { position: sticky; right: 0; z-index: 1; background: inherit; padding: 0; text-align: center; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
-/* Hidden until the row is hovered or the menu button has focus. */
-.rowActions { opacity: 0; }
-.row:hover .rowActions, .rowActions:focus-within { opacity: 1; }
-
 .table thead tr { background: var(--stone-200); }
 /* Header row stays pinned while the rows scroll under it. */
 .table thead th { position: sticky; top: 0; z-index: 3; background: var(--stone-200); }

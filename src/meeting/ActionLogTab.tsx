@@ -155,7 +155,7 @@ export interface ActionLogTabProps {
 /** One column's worth of horizontal travel for the ← → buttons. */
 const SCROLL_STEP = 200
 
-export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'default', currentMeeting = 'Board of Directors / December 2026', drawerContainer }: ActionLogTabProps = {}) {
+export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'default', currentMeeting = 'Board of Directors / February 2027', drawerContainer }: ActionLogTabProps = {}) {
   const [groups,   setGroups]   = useState<ActionGroup[]>(seed)
   const [filters,  setFilters]  = useState<ActionFilters>(NO_FILTERS)
   /* The first two meetings start open, as in the mockups. */
@@ -230,7 +230,7 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
       status: 'In progress',
       assignees: d?.assignees.length ? d.assignees : ['olivia'],
       doneBy: [],
-      due: d?.due ? toIsoDate(d.due) : '2026-12-11',
+      due: d?.due ? toIsoDate(d.due) : '2027-02-11',
       createdBy: 'olivia',
       createdOn: toIsoDate(new Date()),
       completedOn: null,
@@ -658,16 +658,9 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
                               {k === 'createdOn' ? formatDue(a.createdOn) : a.completedOn ? formatDue(a.completedOn) : '–'}
                             </TableCell>
                           ))}
-                          {/* Row-hover "…" menu, in the trailing cell. */}
-                          <td className={styles.trailTd} onClick={e => e.stopPropagation()}>
-                            <ActionMenu
-                              className={styles.rowActions}
-                              size="m"
-                              tooltip="More"
-                              ariaLabel={`More options for ${a.title}`}
-                              items={[{ key: 'delete', label: 'Delete', icon: trashSvg, danger: true, onSelect: () => deleteItem(a.id) }]}
-                            />
-                          </td>
+                          {/* Trailing cell (keeps column alignment). No in-row actions in V1 —
+                              clicking the row opens the action drawer. */}
+                          <td className={styles.trailTd} />
                           {/* Phone: status • assignee under the title (replaces the columns). */}
                           <td className={styles.metaCell}>
                             {a.status}<span className={styles.dot} aria-hidden="true" />{lead.name}{a.assignees.length > 1 ? ` +${a.assignees.length - 1}` : ''}

@@ -1,0 +1,195 @@
+/* Movable attendee names inside the minutes document */
+
+.line {
+  display: inline;
+  padding: var(--space-2) 0;
+}
+
+.slot {
+  display: inline;
+}
+
+.chipWrap {
+  position: relative;
+  display: inline;
+}
+
+/* the button is only the hit area around the DS Chip */
+.chip {
+  display: inline-flex;
+  margin: var(--space-2) var(--space-4) var(--space-2) 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  font: inherit;
+  vertical-align: middle;
+  cursor: grab;
+  user-select: none;
+}
+
+.chip:hover > * { background: var(--color-bg-hover-fill-strong); }
+
+/* DS Chip has no focus state yet: no ring until it is designed */
+.chip:focus-visible { outline: none; }
+
+.chip:active { cursor: grabbing; }
+
+/* the chip being dragged stays as a ghost in its old place */
+.chipDragging { opacity: 0.4; }
+
+/* drop position: a brand caret between names (Plate's drop line, inline) */
+.caret {
+  display: inline-block;
+  width: var(--space-2);
+  height: var(--space-20);
+  margin: 0 var(--space-4) 0 0;
+  vertical-align: text-bottom;
+  border-radius: var(--radius-sm);
+  background: var(--color-brand);
+}
+
+.empty {
+  padding: 0 var(--space-2);
+  color: var(--color-text-secondary);
+}
+
+.addWrap {
+  position: relative;
+  display: inline-block;
+  margin-left: var(--space-4);
+  vertical-align: middle;
+}
+
+/* "+" appears when the line is hovered, like Plate's block handles */
+.add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-icon-secondary);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.12s;
+}
+
+.line:hover .add,
+.add:focus-visible,
+.addWrap:has(.combo) .add {
+  opacity: 1;
+}
+
+.add:hover { background: var(--color-bg-hover-fill); }
+.add:focus-visible { outline: 2px solid var(--color-border-focus); }
+
+.icon {
+  display: inline-flex;
+  width: var(--space-16);
+  height: var(--space-16);
+  flex-shrink: 0;
+}
+
+.icon :global(svg) { width: 100%; height: 100%; }
+
+/* --- menus --- */
+
+.menu {
+  position: absolute;
+  top: calc(100% + var(--space-4));
+  left: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  min-width: 220px;
+  padding: var(--space-4) 0;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-surface);
+  box-shadow: var(--elevation-100);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--line-height-base);
+  color: var(--color-text-primary);
+  text-align: left;
+  white-space: nowrap;
+  cursor: default;
+  user-select: none;
+}
+
+.menuLabel {
+  padding: var(--space-4) var(--space-12);
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-6) var(--space-12);
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menuItem:hover,
+.menuItem:focus-visible,
+.menuActive {
+  outline: none;
+  background: var(--color-bg-hover);
+}
+
+.menuDanger { color: var(--color-text-error); }
+
+.menuDivider {
+  margin: var(--space-4) 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.combo {
+  width: 280px;
+  padding: var(--space-8) 0 var(--space-4);
+}
+
+.comboInput {
+  margin: 0 var(--space-8) var(--space-4);
+  padding: var(--space-6) var(--space-8);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  color: var(--color-text-primary);
+}
+
+.comboInput:focus {
+  outline: none;
+  border-color: var(--color-border-focus);
+}
+
+.comboList {
+  display: flex;
+  flex-direction: column;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.comboName {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.comboHint {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+/* the row handles the click; the DS checkbox only shows the state */
+.comboCheck {
+  flex-shrink: 0;
+  pointer-events: none;
+}

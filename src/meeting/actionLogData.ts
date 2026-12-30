@@ -64,9 +64,9 @@ const MONTHS: Record<string, string> = {
   jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12',
 }
 
-/* Every date of an action falls in its meeting's month (`dec-2026` → December 2026):
+/* Every date of an action falls in its meeting's month (`feb-2027` → February 2027):
    created early in the month; Overdue due a few days later (before "today",
-   Dec 11 for the current meeting); Completed done 1–3 days after it was created,
+   Feb 11 for the current meeting); Completed done 1–3 days after it was created,
    due after that; Draft / In progress due late in the month. */
 function datesInMonth(groupId: string, a: ActionItem): Pick<ActionItem, 'createdOn' | 'due' | 'completedOn'> {
   const [mon, year] = groupId.split('-')
@@ -116,43 +116,52 @@ function group(id: string, name: string, actions: ActionItem[]): ActionGroup {
 }
 
 export const SEED_GROUPS: ActionGroup[] = [
-  group('dec-2026', 'Board of Directors / December 2026', [
-    item('a1', 'Board - Reinstatement of AFRACMA membership 11/12/26', 'Overdue', ['michael']),
-    item('a2', 'Board - Admission to membership 11/12/26', 'Draft', ['logan']),
+  group('feb-2027', 'Board of Directors / February 2027', [
+    item('a1', 'Board - Reinstatement of AFRACMA membership 11/01/27', 'Overdue', ['michael']),
+    item('a2', 'Board - Admission to membership 11/01/27', 'Draft', ['logan']),
+    item('a8', 'Approve the revised board charter', 'In progress', ['bella-m']),
+    item('a9', 'Circulate the Q4 financial pack to directors', 'Completed', ['bella-s']),
   ]),
-  group('nov-2026', 'Board of Directors / November 2026', [
+  group('jan-2027', 'Board of Directors / January 2027', [
     item('a3', 'Board - Endorsement of Joint Statement Supporting the National Anti-Racism Framework', 'Overdue', ['michael']),
-    item('a4', 'Board - Admission to membership 23/11/26', 'Draft', ['logan']),
-    item('a5', 'Board - Appointments 14/11/26', 'Completed', ['olivia']),
+    item('a4', 'Board - Admission to membership 23/12/26', 'Draft', ['logan']),
+    item('a5', 'Board - Appointments 14/12/26', 'Completed', ['olivia']),
     item('a6', 'Distribute new policy across departments and based on this prepare a report.', 'In progress',
       ['liam', 'alexander', 'sophia', 'olivia'],
       {
         attachments: [
-          { id: 'f1', name: 'STAR Enterprises report - November 28 2026.doc' },
+          { id: 'f1', name: 'STAR Enterprises report - December 28 2026.doc' },
           { id: 'f2', name: 'Financial results 2026.xls' },
         ],
       }),
-    item('a7', 'Board - Admission to membership 08/11/26', 'Completed', ['bella-s']),
+    item('a7', 'Board - Admission to membership 08/12/26', 'Completed', ['bella-s']),
   ]),
-  group('oct-2026', 'Board of Directors / October 2026', [
+  group('dec-2026', 'Board of Directors / December 2026', [
     item('b1', 'Board - Approval to sign Deed of Variation from the Commonwealth', 'In progress', ['liam', 'christopher', 'joshua', 'anna']),
     item('b2', 'Review the draft annual report before circulation', 'In progress', ['olivia']),
-    item('b3', 'Confirm venue for the December offsite', 'Completed', ['alexander']),
+    item('b3', 'Confirm venue for the February offsite', 'Completed', ['alexander']),
+    item('b4', 'Approve the 2027 operating budget', 'In progress', ['michael']),
+    item('b5', 'Appoint the external auditor for FY2027', 'Completed', ['sophia']),
+    item('b6', 'Update the board calendar for 2027', 'Draft', ['joshua']),
+    item('b7', 'Review the cyber security incident report', 'Overdue', ['logan']),
   ]),
-  group('sep-2026', 'Board of Directors / September 2026', [
+  group('nov-2026', 'Board of Directors / November 2026', [
     item('c1', 'Update the delegations of authority policy', 'In progress', ['liam']),
     item('c2', 'Update the conflicts of interest register', 'Draft', ['christopher']),
     item('c3', 'Circulate revised terms of reference', 'Completed', ['joshua']),
     item('c4', 'Prepare the risk appetite statement', 'In progress', ['bella-m']),
     item('c5', 'Collect director skills matrix responses', 'Overdue', ['anna']),
     item('c6', 'Schedule the committee chair handover', 'Draft', ['sophia']),
+    item('c7', 'Approve the revised remuneration framework', 'Completed', ['olivia']),
+    item('c8', 'Circulate the Q3 financial pack to directors', 'Completed', ['bella-s']),
+    item('c9', 'Confirm membership fees for 2027', 'Overdue', ['alexander']),
   ]),
-  group('aug-2026', 'Board of Directors / August 2026', [
+  group('oct-2026', 'Board of Directors / October 2026', [
     item('d1', 'Brief department heads on the revised procurement policy', 'In progress', ['liam', 'olivia', 'bella-m', 'logan']),
     item('d2', 'Sign off the internal audit plan', 'Completed', ['michael']),
     item('d3', 'Share the sustainability disclosure draft', 'Draft', ['alexander']),
     item('d4', 'Renew director and officer insurance', 'Overdue', ['bella-s']),
-    item('d5', 'Collect apologies for the August meeting', 'Completed', ['logan']),
+    item('d5', 'Collect apologies for the October meeting', 'Completed', ['logan']),
     item('d6', 'Publish the updated delegations register', 'In progress', ['christopher']),
   ]),
 ]

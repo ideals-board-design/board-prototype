@@ -1,0 +1,129 @@
+/* Comment highlights inside the Minutes document */
+.mark {
+  background: var(--color-highlight-bg);
+  color: inherit;
+  border-bottom: 2px solid var(--color-highlight);
+  cursor: pointer;
+}
+.markActive { background: var(--color-highlight); }
+.markResolved {
+  background: transparent;
+  border-bottom-color: transparent;
+  cursor: text;
+}
+
+/* Toolbar button: pressed fill while the panel is open */
+.toolbarBtn[data-state='active'] { background: var(--color-bg-hover-fill-strong); }
+
+/* Margin (Google Docs style): a column beside the page; each card is placed
+   level with its highlight by the hook. */
+.rail {
+  position: relative;
+  flex: 0 0 312px;
+  border-left: 1px solid var(--color-border);
+}
+.railCollapsed { flex-basis: 0; }
+
+/* Collapse toggle — round button on the divider, held mid-screen. */
+.collapse {
+  position: sticky;
+  top: calc(50% - var(--space-20));
+  z-index: 1;
+  height: 0;
+}
+.collapseBtn {
+  position: absolute;
+  left: calc(-1 * var(--space-16) - 0.5px);
+}
+
+/* Card */
+.card {
+  position: absolute;
+  left: var(--space-16);
+  right: var(--space-16);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-12) var(--space-12) var(--space-12) var(--space-16);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-surface);
+  cursor: pointer;
+  transition: top 0.15s ease, box-shadow 0.15s ease;
+}
+.card:hover { border-color: var(--color-border-strong); }
+.cardActive,
+.cardActive:hover {
+  z-index: 1;
+  cursor: default;
+  border-color: transparent;
+  box-shadow: var(--elevation-100);
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  min-width: 0;
+}
+.whoText {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.name {
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.time {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+.headActions {
+  display: flex;
+  gap: var(--space-2);
+  margin-right: calc(-1 * var(--space-4));
+}
+.accept { color: var(--color-text-brand); }
+
+.text {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.suggestLine {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+.del { color: var(--color-text-primary); text-decoration: line-through; }
+.ins { color: var(--color-text-brand); text-decoration: none; font-weight: var(--font-weight-medium); }
+
+.reply {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding-top: var(--space-12);
+  border-top: 1px solid var(--color-border);
+}
+
+.replyBox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.cardActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-8);
+}

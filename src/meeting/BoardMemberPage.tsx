@@ -53,8 +53,8 @@ const TABS: TabItem[] = [
   { id: 'meeting',    label: 'Meeting',    icon: checkCircleSvg },
   { id: 'agenda',     label: 'Agenda',     icon: draftCircleSvg },
   { id: 'board-book', label: 'Board book', icon: draftCircleSvg },
-  { id: 'tasks',      label: 'Action log' },
   { id: 'minutes',    label: 'Minutes' },
+  { id: 'tasks',      label: 'Action log' },
 ]
 type BoardTab = 'meeting' | 'agenda' | 'board-book' | 'tasks' | 'minutes'
 
@@ -78,13 +78,13 @@ const PUBLISHED_ITEMS: AgendaItem[] = [
     purpose: 'approval',
     presenters: [{ name: 'Alexander Anderson', avatar: 'https://i.pravatar.cc/40?img=12' }],
     description:
-      '<p>The minutes from the Board meeting held on January 20, 2026 were distributed to members on January 27, 2026. No amendments have been submitted to the Company Secretary prior to this meeting. Members will be invited to raise any final corrections before approval.</p>',
+      '<p>The minutes from the Board meeting held on January 20, 2027 were distributed to members on January 27, 2027. No amendments have been submitted to the Company Secretary prior to this meeting. Members will be invited to raise any final corrections before approval.</p>',
     motions: [
-      'That the minutes of the meeting held on 20 January 2026 be approved.',
-      'That the minutes of the Board of Directors meeting held on 20 January 2026, having been previously circulated to all members and with no further amendments submitted, be approved and adopted as a true and accurate record of the proceedings.',
+      'That the minutes of the meeting held on 20 January 2027 be approved.',
+      'That the minutes of the Board of Directors meeting held on 20 January 2027, having been previously circulated to all members and with no further amendments submitted, be approved and adopted as a true and accurate record of the proceedings.',
     ],
     attachments: [
-      { id: 'a-1', name: 'Board of Directors January 20, 2026.pdf', format: 'pdf',  status: 'ready' },
+      { id: 'a-1', name: 'Board of Directors January 20, 2027.pdf', format: 'pdf',  status: 'ready' },
       { id: 'a-2', name: 'Results 2026', format: 'link', status: 'ready', url: 'https://example.com/results-2026' },
     ],
   },
