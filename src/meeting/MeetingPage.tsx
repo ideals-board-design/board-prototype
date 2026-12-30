@@ -2644,15 +2644,19 @@ function MeetingDetailsTab() {
 }
 
 /** Test-version hooks: `enabledTabs` locks the other tabs (shown disabled; default: all);
-    `minutesTab` swaps in a copy of the Minutes tab. */
-export default function MeetingPage({ enabledTabs, minutesTab: Minutes = MinutesTab }: {
+    `minutesTab` swaps in a copy of the Minutes tab;
+    `lockedTab` pins the page to one tab: the other tabs still show hover but
+    clicking them does nothing (used by Test versions › Action log so testers
+    stay on the Action log). */
+export default function MeetingPage({ enabledTabs, minutesTab: Minutes = MinutesTab, lockedTab }: {
   enabledTabs?: MeetingTab[]
   minutesTab?: typeof MinutesTab
+  lockedTab?: MeetingTab
 } = {}) {
   const isEnabled = (id: MeetingTab) => !enabledTabs || enabledTabs.includes(id)
   const [navItem,   setNavItem]   = useState<NavMenuItemKey>('meetings')
   const [workspace, setWorkspace] = useState('star')
-  const [activeTab, setActiveTab] = useState<MeetingTab>('agenda')
+  const [activeTab, setActiveTab] = useState<MeetingTab>(lockedTab ?? 'agenda')
   /* Minutes share/approve state — lives here so the tab's status icon follows it. */
   const [minutesStatus, setMinutesStatus] = useState<MinutesStatus>('draft')
   /* Document opened from an attachment — shown in the Board book tab. */
@@ -2663,6 +2667,8 @@ export default function MeetingPage({ enabledTabs, minutesTab: Minutes = Minutes
      header hamburger. */
   const { tier, isCompact } = useBreakpoint()
   const [navOpen, setNavOpen] = useState(false)
+  /* Slot beside <main> for the Action log task drawer (full page height). */
+  const [drawerSlot, setDrawerSlot] = useState<HTMLDivElement | null>(null)
   /* Never leave the drawer stuck open when the layout grows back to the rail. */
   useEffect(() => { if (tier !== 'mobile') setNavOpen(false) }, [tier])
 
@@ -2740,7 +2746,7 @@ export default function MeetingPage({ enabledTabs, minutesTab: Minutes = Minutes
             ...(isEnabled(t.id as MeetingTab) ? {} : { disabled: true }),
           }))}
           value={activeTab}
-          onChange={id => setActiveTab(id as MeetingTab)}
+          onChange={id => { if (!lockedTab) setActiveTab(id as MeetingTab) }}
           className={styles.tabsRoot}
         />
 
@@ -2750,10 +2756,13 @@ export default function MeetingPage({ enabledTabs, minutesTab: Minutes = Minutes
           {activeTab === 'board-book' && (
             <BoardBookReadingViewer toolsIn="single" borderlessDocSelect railTools initialDocName={boardBookDoc} />
           )}
-          {activeTab === 'tasks' && <ActionLogTab />}
+          {activeTab === 'tasks' && <ActionLogTab currentMeeting={MEETING_TITLE} drawerContainer={drawerSlot} />}
           {activeTab === 'minutes' && <Minutes initialStatus={minutesStatus} onStatusChange={setMinutesStatus} />}
         </div>
       </main>
+
+      {/* Full-height slot beside the main column — the Action log task drawer renders here. */}
+      <div ref={setDrawerSlot} className={styles.drawerSlot} />
 
       {/* ≤1023 overlay nav drawer (Figma "Navigation behaviour"). */}
       {tier === 'mobile' && (

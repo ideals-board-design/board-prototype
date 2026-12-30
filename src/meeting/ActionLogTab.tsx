@@ -3,6 +3,7 @@
    empty states · open task drawer. */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Button }          from '../components/Button/Button'
 import { Dropdown, type DropdownOption } from '../components/Dropdown/Dropdown'
 import { Drawer }          from '../components/Drawer/Drawer'
@@ -10,6 +11,7 @@ import { Modal }           from '../components/Modal/Modal'
 import { BadgeCounter }    from '../components/BadgeCounter/BadgeCounter'
 import { StickyFooter }    from '../components/StickyFooter/StickyFooter'
 import { Tooltip }         from '../components/Tooltip/Tooltip'
+import { ToastContainer, type ToastContainerHandle } from '../components/ToastContainer/ToastContainer'
 import { BadgeStatus }     from '../components/BadgeStatus/BadgeStatus'
 import { Avatar }          from '../components/Avatar/Avatar'
 import { EmptyState }      from '../components/EmptyState/EmptyState'
@@ -21,7 +23,7 @@ import { Checkbox }        from '../components/Checkbox/Checkbox'
 import { Autocomplete, type AutocompleteOption } from '../components/Autocomplete/Autocomplete'
 import { ActionMenu }      from './ActionMenu'
 import { ColumnsMenu }     from './ColumnsMenu'
-import { downloadBlob, printAsPdf, toXlsxBlob } from './exportFiles'
+import { downloadBlob, toXlsxBlob, xlsxFileName, type XlsxExportMeta } from './exportFiles'
 import { useBreakpoint }   from '../hooks/useBreakpoint'
 import { arrows }          from '../icons/arrows'
 import { actions }         from '../icons/actions'
@@ -30,7 +32,7 @@ import { fileFormat }      from '../icons/fileFormat'
 import { files }           from '../icons/files'
 import { dateTime }        from '../icons/dateTime'
 import {
-  SEED_GROUPS, STATUSES, STATUS_COLOR, USERS, NO_FILTERS, CURRENT_MEETING_GROUP_ID,
+  SEED_GROUPS, STATUSES, STATUS_COLOR, USERS, NO_FILTERS,
   filterGroups, hasFilters, formatDue, userById,
   type ActionGroup, type ActionItem, type ActionStatus, type ActionFilters,
 } from './actionLogData'
@@ -38,6 +40,9 @@ import styles from './ActionLogTab.module.css'
 
 /* ── Icons ─────────────────────────────────────────────────── */
 const svgOf = (set: { name: string; svg: string }[], name: string) => set.find(i => i.name === name)!.svg
+
+/* Header rows of the XLSX export (prototype workspace + signed-in secretary). */
+const EXPORT_META: XlsxExportMeta = { workspace: 'STAR Enterprises', requestedBy: 'Olivia Thompson' }
 const sortingSvg     = svgOf(arrows,     'expand')
 const chevronDownSvg = svgOf(arrows,     'angle-down-fill')
 const chevronRightSvg = svgOf(arrows,    'angle-right-fill')
@@ -55,6 +60,7 @@ const filterOffSvg   = svgOf(actions,    'filter-slash')
 const filterSvg      = svgOf(actions,    'filter')
 const checkCircleSvg = svgOf(condition,  'check-circle')
 const pdfSvg         = svgOf(fileFormat, 'format-pdf')
+const fileDefaultSvg = svgOf(files,      'file-default')
 const xlsxSvg        = svgOf(fileFormat, 'format-xlsx')
 
 const avatarUrl = (id: string) => `https://i.pravatar.cc/40?u=${id}`
@@ -96,11 +102,15 @@ const AGENDA_OPTIONS: AutocompleteOption[] = [
   '2.1. Financial Performance: Growth Indicators',
   '3. CEO Report to Shareholders',
   '4. Committee Reports',
+  '5. Review of the action log',
 ].map(l => ({ value: l, label: l }))
 
 function statusBadgeType(s: ActionStatus) {
   return s === 'Completed' ? 'positive' : s === 'Overdue' ? 'danger' : s === 'Draft' ? 'warning' : 'neutral'
 }
+
+/** How long the vertical scrollbar stays visible after scrolling stops (as macOS overlay bars). */
+const V_SCROLLBAR_HIDE_MS = 1000
 
 /* ── Table columns — customisable via the header "columns" menu ── */
 type ColKey = 'status' | 'assignee' | 'due' | 'createdBy' | 'createdOn' | 'completedOn'
@@ -108,7 +118,7 @@ const COLUMN_LABEL: Record<ColKey, string> = {
   status: 'Status', assignee: 'Assignee', due: 'Due date',
   createdBy: 'Created by', createdOn: 'Created on', completedOn: 'Completed on',
 }
-const DEFAULT_COLUMN_ORDER: ColKey[] = ['status', 'assignee', 'due', 'createdBy', 'createdOn', 'completedOn']
+const DEFAULT_COLUMN_ORDER: ColKey[] = ['status', 'assignee', 'due', 'completedOn', 'createdBy', 'createdOn']
 const COL_CLASS: Record<ColKey, string> = {
   status: 'colStatus', assignee: 'colAssignee', due: 'colDue',
   createdBy: 'colCreatedBy', createdOn: 'colCreatedOn', completedOn: 'colCompletedOn',
@@ -134,12 +144,18 @@ export interface ActionLogTabProps {
    *  `default` = the Meeting prototype; `scrollbar` = always-visible sticky bar;
    *  `buttons` = ← → buttons; `shadow` = edge shadow hint. */
   scrollPattern?: 'default' | 'scrollbar' | 'buttons' | 'shadow'
+  /** The meeting this Action log is opened from — a new action is linked to it by default. */
+  currentMeeting?: string
+  /** Page-level slot beside the main column (Meeting page). When given, the task drawer
+   *  renders there so it runs the full page height, next to the header and tabs
+   *  (Figma Meetings 33634:29818). Without it the drawer sits inside the tab. */
+  drawerContainer?: HTMLElement | null
 }
 
 /** One column's worth of horizontal travel for the ← → buttons. */
 const SCROLL_STEP = 200
 
-export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'default' }: ActionLogTabProps = {}) {
+export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'default', currentMeeting = 'Board of Directors / February 2027', drawerContainer }: ActionLogTabProps = {}) {
   const [groups,   setGroups]   = useState<ActionGroup[]>(seed)
   const [filters,  setFilters]  = useState<ActionFilters>(NO_FILTERS)
   /* The first two meetings start open, as in the mockups. */
@@ -148,6 +164,8 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
   /* A new, empty request being drafted (Request ▾ menu). Mutually exclusive with `selected`. */
   const [creating, setCreating] = useState<{ kind: RequestKind; key: number } | null>(null)
   const [draftTitle, setDraftTitle] = useState('')
+  /* Latest field values of the new-action draft, read when it is published. */
+  const draftRef = useRef<RequestDraft | null>(null)
   const [colOrder, setColOrder] = useState<ColKey[]>(DEFAULT_COLUMN_ORDER)
   const [colHidden, setColHidden] = useState<ReadonlySet<string>>(new Set())
   const shownCols = colOrder.filter(k => !colHidden.has(k))
@@ -156,11 +174,29 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
   const scrollRef = useRef<HTMLDivElement>(null)
   const [canLeft,  setCanLeft]  = useState(false)
   const [canRight, setCanRight] = useState(false)
+  /* Vertical scrollbar behaves like the standard (overlay) one: its thumb shows only
+     while the table scrolls up/down, then hides. The horizontal one is always shown. */
+  const [vScrolling, setVScrolling] = useState(false)
+  const lastTop = useRef(0)
+  const vHideTimer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(vHideTimer.current), [])
+  /* Chrome does not repaint a ::-webkit-scrollbar when only a class changes; touching an
+     inline style (scrollbar-gutter: auto is the default, so nothing shifts) forces it. */
+  useEffect(() => {
+    const el = scrollRef.current
+    if (el) el.style.scrollbarGutter = vScrolling ? 'auto' : ''
+  }, [vScrolling])
   const syncScroll = useCallback(() => {
     const el = scrollRef.current
     if (!el) return
     setCanLeft(el.scrollLeft > 1)
     setCanRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 1)
+    if (el.scrollTop !== lastTop.current) {
+      lastTop.current = el.scrollTop
+      setVScrolling(true)
+      window.clearTimeout(vHideTimer.current)
+      vHideTimer.current = window.setTimeout(() => setVScrolling(false), V_SCROLLBAR_HIDE_MS)
+    }
   }, [])
   useEffect(() => {
     const el = scrollRef.current
@@ -178,15 +214,45 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
   function startRequest(kind: RequestKind) {
     setSelected(null)
     setDraftTitle('')
+    draftRef.current = null
     setCreating(c => ({ kind, key: (c?.key ?? 0) + 1 }))
+  }
+
+  /* Publish — the draft becomes an action under its linked meeting (a new
+     meeting group is added on top when that meeting has no actions yet). */
+  function publishDraft() {
+    const d = draftRef.current
+    const meeting = d?.meeting || currentMeeting
+    const id = `new-${Date.now()}`
+    const action: ActionItem = {
+      id,
+      title: draftTitle.trim() || 'Untitled action',
+      status: 'In progress',
+      assignees: d?.assignees.length ? d.assignees : ['olivia'],
+      doneBy: [],
+      due: d?.due ? toIsoDate(d.due) : '2027-02-11',
+      createdBy: 'olivia',
+      createdOn: toIsoDate(new Date()),
+      completedOn: null,
+      linkedTo: [meeting, d?.agendaItem ?? ''].filter(Boolean),
+      description: d?.description ?? '',
+      attachments: [],
+    }
+    const groupId = groups.find(g => g.name === meeting)?.id ?? `m-${meeting}`
+    setGroups(gs => gs.some(g => g.id === groupId)
+      ? gs.map(g => (g.id === groupId ? { ...g, actions: [action, ...g.actions] } : g))
+      : [{ id: groupId, name: meeting, actions: [action] }, ...gs])
+    setOpen(o => new Set(o).add(groupId))
+    setCreating(null)
+    setSelected(id)
   }
   const [filtersOpen, setFiltersOpen] = useState(false)
 
-  /* Tasks responsive pattern: inline drawer ≥1024 (460 desktop / 360 laptop),
-     overlay drawer below (460 tablet, full-width mobile). */
+  /* Drawer width is fixed at 460 (inline ≥1024, overlay on tablet); only phones
+     get a full-width overlay. */
   const { tier, isCompact } = useBreakpoint()
   const drawerOverlay = tier === 'mobile'
-  const drawerWidth = drawerOverlay ? (isCompact ? 460 : '100%') : tier === 'laptop' ? 360 : 460
+  const drawerWidth = drawerOverlay && !isCompact ? '100%' : 460
 
   const visible = useMemo(() => filterGroups(groups, filters), [groups, filters])
   const filtering = hasFilters(filters)
@@ -206,11 +272,25 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
   const allOpen = visible.length > 0 && visible.every(g => open.has(g.id))
   const toggleAll = () => setOpen(allOpen ? new Set() : new Set(visible.map(g => g.id)))
 
-  /* Export menu (Figma 33636:112332): the current — filtered — table as PDF or XLSX. */
+  /* Export menu (Figma Meetings 34540:143651): the current — filtered — table as XLSX,
+     or attached to an agenda item of this meeting. */
+  const [agendaExportOpen, setAgendaExportOpen] = useState(false)
+  const [agendaTarget, setAgendaTarget] = useState('')
+  const toastRef = useRef<ToastContainerHandle>(null)
   const exportItems = [
-    { key: 'pdf',  label: 'Export as PDF',  icon: pdfSvg,  onSelect: () => printAsPdf(visible) },
-    { key: 'xlsx', label: 'Export as XLSX', icon: xlsxSvg, onSelect: () => downloadBlob(toXlsxBlob(visible), 'action-log.xlsx') },
+    { key: 'xlsx', label: 'Export as XLSX', icon: xlsxSvg, onSelect: () => {
+      const meta = { ...EXPORT_META, date: new Date() }
+      downloadBlob(toXlsxBlob(visible, meta), xlsxFileName(meta))
+    } },
+    { key: 'agenda', label: 'Export to agenda', icon: fileDefaultSvg, onSelect: () => {
+      setAgendaTarget('')
+      setAgendaExportOpen(true)
+    } },
   ]
+  function exportToAgenda() {
+    setAgendaExportOpen(false)
+    toastRef.current?.add({ state: 'success', message: `Action log added to “${agendaTarget}”` })
+  }
 
   /* ── Drawer state — keeps the last task while the panel slides out ── */
   const selectedItem = useMemo(
@@ -272,6 +352,89 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
     />
   )
 
+  /* Task drawer — an existing task, or an empty draft from Create */
+  const drawer = (
+    <Drawer
+      variant={drawerOverlay ? 'overlay' : 'inline'}
+      width={drawerWidth}
+      open={selectedItem !== null || creating !== null}
+      onClose={() => { setSelected(null); setCreating(null) }}
+      bodyClassName={styles.drawerBody}
+      {...(creating
+        ? {
+            key: `new-${creating.key}`,
+            title: draftTitle,
+            onTitleChange: setDraftTitle,
+            titlePlaceholder: REQUEST_KINDS[creating.kind].titlePlaceholder,
+            titleAutoFocus: true,
+            headerType: REQUEST_KINDS[creating.kind].label,
+            headerTypeIcon: REQUEST_KINDS[creating.kind].icon,
+            headerBadge: creating.kind === 'signature' ? undefined : <BadgeStatus type="warning" label="Draft" />,
+          }
+        : {
+            title: drawerItem?.title ?? '',
+            titleReadOnly: true,
+            headerType: 'Action',
+            headerBadge: drawerItem ? <BadgeStatus type={statusBadgeType(drawerItem.status)} label={drawerItem.status} /> : undefined,
+          })}
+      footer={creating ? (
+        creating.kind === 'action' ? (
+          <StickyFooter
+            variant="drawer"
+            left={<Button variant="primary" size="m" onClick={publishDraft}>Publish</Button>}
+          />
+        ) : creating.kind === 'survey' && (
+          <StickyFooter
+            variant="drawer"
+            left={<Button variant="primary" size="m">View</Button>}
+            right={
+              <Tooltip label="Delete" position="top">
+                <Button variant="secondary" intent="danger" size="m" iconOnly={<Icon svg={trashSvg} />} aria-label="Delete draft" onClick={() => setCreating(null)} />
+              </Tooltip>
+            }
+          />
+        )
+      ) : drawerItem && (
+        <StickyFooter
+          variant="drawer"
+          left={
+            <Button
+              variant="primary"
+              size="m"
+              disabled={drawerItem.status === 'Completed'}
+              onClick={() => updateItem(drawerItem.id, a => ({ ...a, status: 'Completed', doneBy: [...a.assignees] }))}
+            >
+              Complete
+            </Button>
+          }
+          right={
+            <Tooltip label="Delete" position="top">
+              <Button
+                variant="secondary"
+                intent="danger"
+                size="m"
+                iconOnly={<Icon svg={trashSvg} />}
+                aria-label="Delete task"
+                onClick={() => deleteItem(drawerItem.id)}
+              />
+            </Tooltip>
+          }
+        />
+      )}
+    >
+      {creating
+        ? (
+          <NewRequestForm
+            key={creating.key}
+            kind={creating.kind}
+            currentMeeting={currentMeeting}
+            meetings={[currentMeeting, ...groups.map(g => g.name).filter(n => n !== currentMeeting)]}
+            onDraftChange={d => { draftRef.current = d }}
+          />
+        )
+        : drawerItem && <TaskDetails item={drawerItem} onChange={patch => updateItem(drawerItem.id, patch)} />}
+    </Drawer>
+  )
   return (
     <div className={styles.root}>
       <div className={styles.main}>
@@ -279,24 +442,25 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
         {/* Toolbar — Figma "Filters for action log": Default / Short (icon-only actions, 198px filters) */}
         <div className={styles.toolbar}>
           <div className={styles.actions}>
-            {([false, true] as const).map(iconOnly => (
-              <ActionMenu
-                key={String(iconOnly)}
-                className={iconOnly ? styles.shortOnly : styles.defaultOnly}
-                trigger="button"
-                triggerVariant="primary"
-                triggerLabel="Request"
-                triggerIcon={plusSvg}
-                iconOnlyTrigger={iconOnly}
-                tooltip={iconOnly ? 'Request' : undefined}
-                align="left"
-                items={[
-                  { key: 'action',    label: 'Action',    icon: actionSvg,    onSelect: () => startRequest('action') },
-                  { key: 'signature', label: 'Signature', icon: signatureSvg, onSelect: () => startRequest('signature') },
-                  { key: 'survey',    label: 'Survey',    icon: surveySvg,    onSelect: () => startRequest('survey') },
-                ]}
+            {/* Create — opens a new action draft directly, no Action / Signature / Survey menu (Figma Meetings 33626:82792). */}
+            <Button
+              variant="primary"
+              size="m"
+              className={styles.defaultOnly}
+              iconLeft={<Icon svg={plusSvg} />}
+              onClick={() => startRequest('action')}
+            >
+              Create
+            </Button>
+            <Tooltip label="Create" position="top" wrapperClassName={styles.shortOnly}>
+              <Button
+                variant="primary"
+                size="m"
+                iconOnly={<Icon svg={plusSvg} />}
+                aria-label="Create"
+                onClick={() => startRequest('action')}
               />
-            ))}
+            </Tooltip>
             {([false, true] as const).map(iconOnly => (
               <ActionMenu
                 key={String(iconOnly)}
@@ -356,6 +520,7 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
           onScroll={syncScroll}
           className={[
             styles.tableScroll,
+            vScrolling && styles.vScrolling,
             scrollPattern === 'scrollbar' && styles.alwaysScrollbar,
             scrollPattern === 'buttons'   && styles.hiddenScrollbar,
           ].filter(Boolean).join(' ')}
@@ -441,8 +606,9 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
                             <span className={styles.groupName}>{g.name}</span>
                           </button>
                           {/* Open meeting in a new tab (Figma Meetings 34408:329074) — not for the
-                              current meeting's own group: we're already on its page. */}
-                          {g.id !== CURRENT_MEETING_GROUP_ID && <Tooltip label="Open meeting" position="top">
+                              meeting the user is already on. */}
+                          {g.name !== currentMeeting && (
+                          <Tooltip label="Open meeting" position="top">
                             <a
                               href="/meeting.html"
                               target="_blank"
@@ -453,7 +619,8 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
                             >
                               <Icon svg={externalLinkSvg} />
                             </a>
-                          </Tooltip>}
+                          </Tooltip>
+                          )}
                           <span className={styles.count}>{g.actions.length}</span>
                         </div>
                       </td>
@@ -466,7 +633,7 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
                           className={[styles.row, selected === a.id ? styles.rowSelected : ''].filter(Boolean).join(' ')}
                           onClick={() => { setCreating(null); setSelected(id => (id === a.id ? null : a.id)) }}
                         >
-                          <TableCell error={a.status === 'Overdue'} truncate className={styles.titleTd}>{a.title}</TableCell>
+                          <TableCell truncate className={styles.titleTd}>{a.title}</TableCell>
                           {shownCols.map(k => k === 'status' ? (
                             <TableCell key={k} badge={a.status} badgeColor={STATUS_COLOR[a.status]} className={styles.statusCell} />
                           ) : k === 'assignee' ? (
@@ -485,7 +652,7 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
                               className={styles.extraCol}
                             />
                           ) : k === 'due' ? (
-                            <TableCell key={k} error={a.status === 'Overdue'} className={styles.extraCol}>{formatDue(a.due)}</TableCell>
+                            <TableCell key={k} className={styles.extraCol}>{formatDue(a.due)}</TableCell>
                           ) : (
                             <TableCell key={k} className={styles.extraCol}>
                               {k === 'createdOn' ? formatDue(a.createdOn) : a.completedOn ? formatDue(a.completedOn) : '–'}
@@ -495,7 +662,7 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
                               clicking the row opens the action drawer. */}
                           <td className={styles.trailTd} />
                           {/* Phone: status • assignee under the title (replaces the columns). */}
-                          <td className={[styles.metaCell, a.status === 'Overdue' ? styles.metaOverdue : ''].filter(Boolean).join(' ')}>
+                          <td className={styles.metaCell}>
                             {a.status}<span className={styles.dot} aria-hidden="true" />{lead.name}{a.assignees.length > 1 ? ` +${a.assignees.length - 1}` : ''}
                           </td>
                         </tr>
@@ -544,74 +711,33 @@ export function ActionLogTab({ groups: seed = SEED_GROUPS, scrollPattern = 'defa
         <div className={styles.filtersPanel}>{filterControls}</div>
       </Modal>
 
-      {/* Task drawer — an existing task, or an empty draft from the Request menu */}
-      <Drawer
-        variant={drawerOverlay ? 'overlay' : 'inline'}
-        width={drawerWidth}
-        open={selectedItem !== null || creating !== null}
-        onClose={() => { setSelected(null); setCreating(null) }}
-        bodyClassName={styles.drawerBody}
-        {...(creating
-          ? {
-              key: `new-${creating.key}`,
-              title: draftTitle,
-              onTitleChange: setDraftTitle,
-              titlePlaceholder: REQUEST_KINDS[creating.kind].titlePlaceholder,
-              titleAutoFocus: true,
-              headerType: REQUEST_KINDS[creating.kind].label,
-              headerTypeIcon: REQUEST_KINDS[creating.kind].icon,
-              headerBadge: creating.kind === 'survey' ? <BadgeStatus type="warning" label="Draft" /> : undefined,
-            }
-          : {
-              title: drawerItem?.title ?? '',
-              titleReadOnly: true,
-              headerType: 'Action',
-              headerBadge: drawerItem ? <BadgeStatus type={statusBadgeType(drawerItem.status)} label={drawerItem.status} /> : undefined,
-            })}
-        footer={creating ? (
-          creating.kind === 'survey' && (
-            <StickyFooter
-              variant="drawer"
-              left={<Button variant="primary" size="m">View</Button>}
-              right={
-                <Tooltip label="Delete" position="top">
-                  <Button variant="secondary" intent="danger" size="m" iconOnly={<Icon svg={trashSvg} />} aria-label="Delete draft" onClick={() => setCreating(null)} />
-                </Tooltip>
-              }
-            />
-          )
-        ) : drawerItem && (
-          <StickyFooter
-            variant="drawer"
-            left={
-              <Button
-                variant="primary"
-                size="m"
-                disabled={drawerItem.status === 'Completed'}
-                onClick={() => updateItem(drawerItem.id, a => ({ ...a, status: 'Completed', doneBy: [...a.assignees] }))}
-              >
-                Complete
-              </Button>
-            }
-            right={
-              <Tooltip label="Delete" position="top">
-                <Button
-                  variant="secondary"
-                  intent="danger"
-                  size="m"
-                  iconOnly={<Icon svg={trashSvg} />}
-                  aria-label="Delete task"
-                  onClick={() => deleteItem(drawerItem.id)}
-                />
-              </Tooltip>
-            }
-          />
-        )}
+      {/* Export to agenda (Figma Meetings 34540:143675) */}
+      <Modal
+        open={agendaExportOpen}
+        onClose={() => setAgendaExportOpen(false)}
+        title="Export to agenda"
+        footer={
+          <>
+            <Button variant="secondary" intent="neutral" size="m" onClick={() => setAgendaExportOpen(false)}>Cancel</Button>
+            <Button variant="primary" size="m" disabled={!agendaTarget} onClick={exportToAgenda}>Export</Button>
+          </>
+        }
       >
-        {creating
-          ? <NewRequestForm key={creating.key} kind={creating.kind} meetings={groups.map(g => g.name)} />
-          : drawerItem && <TaskDetails item={drawerItem} onChange={patch => updateItem(drawerItem.id, patch)} />}
-      </Drawer>
+        <div className={styles.agendaExport}>
+          <p className={styles.agendaExportText}>Add the action log as an attachment to an agenda item of this meeting</p>
+          <Dropdown
+            label="Agenda item title"
+            placeholder="Choose agenda item"
+            options={AGENDA_OPTIONS}
+            value={agendaTarget}
+            onChange={v => setAgendaTarget(v as string)}
+          />
+        </div>
+      </Modal>
+
+      <ToastContainer ref={toastRef} />
+
+      {drawerContainer ? createPortal(drawer, drawerContainer) : drawer}
     </div>
   )
 }
@@ -725,15 +851,39 @@ function TaskDetails({ item, onChange }: { item: ActionItem; onChange: (patch: (
   )
 }
 
+/** Field values of a new request draft, lifted so the drawer footer can publish it. */
+interface RequestDraft {
+  assignees:   string[]
+  due:         Date | null
+  meeting:     string
+  agendaItem:  string
+  description: string
+}
+
+/** Local-date ISO string (YYYY-MM-DD), matching the sample data's `due` format. */
+function toIsoDate(d: Date) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
 /* ── New request form — empty draft (Figma Tasks drawer: Action 11674:20143,
       Survey 12401:29718, Signature request) ────────────────── */
-function NewRequestForm({ kind, meetings }: { kind: RequestKind; meetings: string[] }) {
+function NewRequestForm({ kind, meetings, currentMeeting, onDraftChange }: {
+  kind: RequestKind
+  meetings: string[]
+  /** A new action starts linked to the meeting the Action log is opened from. */
+  currentMeeting: string
+  onDraftChange?: (draft: RequestDraft) => void
+}) {
   const [assignees, setAssignees] = useState<string[]>([])
   const [signer, setSigner] = useState<string>('')
   const [due, setDue] = useState<Date | null>(null)
-  const [meeting, setMeeting] = useState<string>('')
+  const [meeting, setMeeting] = useState<string>(kind === 'action' ? currentMeeting : '')
   const [agendaItem, setAgendaItem] = useState<string>('')
   const [description, setDescription] = useState('')
+
+  useEffect(() => {
+    onDraftChange?.({ assignees, due, meeting, agendaItem, description })
+  }, [assignees, due, meeting, agendaItem, description, onDraftChange])
 
   const hasAssignee = kind === 'signature' ? signer !== '' : assignees.length > 0
 

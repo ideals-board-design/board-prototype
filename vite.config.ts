@@ -71,6 +71,7 @@ export default defineConfig({
         'minutes-ai':       'minutes-ai.html',
         'action-log':       'action-log.html',
         'template-minutes': 'template-minutes.html',
+        'recycle-bin':      'recycle-bin.html',
         vtt:              'vtt.html',
         'ai-assistant':   'ai-assistant.html',
       },

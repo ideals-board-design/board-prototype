@@ -20,7 +20,7 @@ const angleRightSvg = arrows.find(i => i.name === 'angle-right-fill')!.svg
 /* ── Features registry ─────────────────────────────────────
    Add a new entry here whenever a new feature page is built.
    `href` opens a prototype directly; `view` opens an in-hub sub-page. */
-type SubView = 'dashboard' | 'public' | 'meeting' | 'ai-assistant'
+type SubView = 'dashboard' | 'public' | 'meeting' | 'ai-assistant' | 'recycle-bin'
 type View = 'list' | SubView | 'ai-research'
 
 const FEATURES: { id: string; name: string; designer: string; href?: string; view?: SubView }[] = [
@@ -65,6 +65,12 @@ const FEATURES: { id: string; name: string; designer: string; href?: string; vie
     name: 'Convert a Google Meet transcript to VTT',
     designer: 'Elena Skurtova',
     href: '/vtt.html',
+  },
+  {
+    id: 'recycle-bin',
+    name: 'Recycle bin',
+    designer: 'Elena Skurtova',
+    view: 'recycle-bin',
   },
   {
     id: 'public-page',
@@ -147,11 +153,24 @@ const AI_ASSISTANT_FLOWS: { title: string; flows: { id: string; name: string; hr
   },
 ]
 
+/* ── Recycle bin options ───────────────────────────────────
+   Two alternatives of the same page: with and without bulk selection. */
+const RECYCLE_BIN_FLOWS: { title: string; flows: { id: string; name: string; href: string }[] }[] = [
+  {
+    title: 'Options',
+    flows: [
+      { id: 'recycle-bin-bulk',   name: 'With bulk actions',    href: '/recycle-bin.html?mode=bulk' },
+      { id: 'recycle-bin-simple', name: 'Without bulk actions', href: '/recycle-bin.html?mode=simple' },
+    ],
+  },
+]
+
 const SUB_PAGES: Record<SubView, { title: string; groups: typeof DASHBOARD_FLOWS }> = {
   dashboard: { title: 'Dashboard', groups: DASHBOARD_FLOWS },
   public: { title: 'Public page', groups: PUBLIC_PAGE_FLOWS },
   meeting: { title: 'Meeting', groups: MEETING_FLOWS },
   'ai-assistant': { title: 'AI assistant', groups: AI_ASSISTANT_FLOWS },
+  'recycle-bin': { title: 'Recycle bin', groups: RECYCLE_BIN_FLOWS },
 }
 
 /* Top-level Prototypes list is always shown alphabetically by name,
