@@ -9,7 +9,7 @@
   width: var(--space-56);
   height: var(--space-56);
   padding: 0;
-  border: none;
+  border: 2px solid var(--accent-25);
   border-radius: 50%;
   background: linear-gradient(135deg, var(--green-300) 0%, var(--green-500) 50%, var(--green-700) 100%);
   overflow: hidden;
@@ -44,11 +44,9 @@
   outline-offset: 2px;
 }
 
-.icon {
+.label {
   position: relative;
-  display: inline-flex;
-  width: var(--space-24);
-  height: var(--space-24);
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-bold, 700);
+  line-height: 1;
 }
-
-.icon svg { width: 100%; height: 100%; }

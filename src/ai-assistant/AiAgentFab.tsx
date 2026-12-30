@@ -1,10 +1,7 @@
 /* AiAgentFab — floating action button for the AI agent.
    Fixed to the bottom-right corner of the viewport, above page content. */
 
-import { actions } from '../icons/actions'
 import styles from './AiAgentFab.module.css'
-
-const sparklesSvg = actions.find(i => i.name === 'sparkles')!.svg
 
 export interface AiAgentFabProps {
   /** Whether the agent panel is open (button shows its pressed state) */
@@ -21,7 +18,7 @@ export function AiAgentFab({ open = false, onClick }: AiAgentFabProps) {
       aria-pressed={open}
       onClick={onClick}
     >
-      <span className={styles.icon} dangerouslySetInnerHTML={{ __html: sparklesSvg }} aria-hidden />
+      <span className={styles.label} aria-hidden>AI</span>
     </button>
   )
 }
