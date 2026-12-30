@@ -8,7 +8,7 @@
    - 'ai-assistant' → AI assistant flows (opened from the AI assistant row) */
 
 import { useState } from 'react'
-import { HubHeader, type HubTab } from './HubHeader'
+import { HubHeader } from './HubHeader'
 import { Button } from '../components/Button/Button'
 import { arrows } from '../icons/arrows'
 import ResearchPage from '../research/ResearchPage'
@@ -21,6 +21,7 @@ const angleRightSvg = arrows.find(i => i.name === 'angle-right-fill')!.svg
    Add a new entry here whenever a new feature page is built.
    `href` opens a prototype directly; `view` opens an in-hub sub-page. */
 type SubView = 'dashboard' | 'public' | 'meeting' | 'ai-assistant'
+type View = 'list' | SubView | 'ai-research'
 
 const FEATURES: { id: string; name: string; designer: string; href?: string; view?: SubView }[] = [
   {
@@ -130,6 +131,7 @@ const MEETING_FLOWS: { title: string; flows: { id: string; name: string; href: s
     title: 'Test versions',
     flows: [
       { id: 'test-action-log', name: 'Action log', href: '/action-log.html' },
+      { id: 'test-template-minutes', name: 'Minutes (document review, template)', href: '/template-minutes.html' },
     ],
   },
 ]
@@ -157,17 +159,31 @@ const SUB_PAGES: Record<SubView, { title: string; groups: typeof DASHBOARD_FLOWS
 const SORTED_FEATURES = [...FEATURES].sort((a, b) => a.name.localeCompare(b.name))
 
 export default function HubPage() {
-  const [view, setView] = useState<'list' | SubView>('list')
-  const [tab, setTab] = useState<HubTab>('prototype')
+  const [view, setView] = useState<View>('list')
 
   return (
     <div className={styles.shell}>
-      <HubHeader activeTab={tab} onTabChange={t => { setTab(t); setView('list') }} />
+      <HubHeader />
 
-      {tab === 'research' ? (
+      {view === 'ai-research' ? (
+        <>
+        <div className={[styles.flowsHeader, styles.researchBar].join(' ')}>
+          <Button
+            variant="tertiary"
+            intent="neutral"
+            size="s"
+            iconOnly={
+              <span style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: angleLeftSvg }} />
+            }
+            onClick={() => setView('ai-assistant')}
+            aria-label="Back to AI assistant"
+          />
+          <h1 className={styles.flowsTitle}>AI assistant · Research</h1>
+        </div>
         <div className={styles.researchPane}>
           <ResearchPage />
         </div>
+        </>
       ) : view === 'list' ? (
         <main className={styles.main}>
           <h1 className={styles.sectionTitle}>Prototypes</h1>
@@ -223,6 +239,18 @@ export default function HubPage() {
               </div>
             </section>
           ))}
+
+          {view === 'ai-assistant' && (
+            <section className={styles.flowGroup}>
+              <h2 className={styles.groupTitle}>Research</h2>
+              <div className={styles.list}>
+                <button type="button" className={styles.row} onClick={() => setView('ai-research')}>
+                  <span className={styles.featureName}>Research</span>
+                  <span className={styles.rowChevron} dangerouslySetInnerHTML={{ __html: angleRightSvg }} />
+                </button>
+              </div>
+            </section>
+          )}
         </main>
       )}
     </div>

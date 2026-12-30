@@ -4,25 +4,14 @@
 
 import logoSvg from './logo-sidebar.svg?raw'
 import styles from './HubHeader.module.css'
-import { Tabs } from '../components/Tabs/Tabs'
 import { useTheme } from '../hooks/useTheme'
 
 export interface HubHeaderProps {
   /** Mark which link is the current page (no href, visually active) */
   activePage?: 'design-system'
-  /** Show the Research / Prototype tabs right after the logo */
-  activeTab?: HubTab
-  onTabChange?: (tab: HubTab) => void
 }
 
-export type HubTab = 'research' | 'prototype'
-
-const HUB_TABS = [
-  { id: 'research', label: 'Research' },
-  { id: 'prototype', label: 'Prototype' },
-]
-
-export function HubHeader({ activePage, activeTab, onTabChange }: HubHeaderProps) {
+export function HubHeader({ activePage }: HubHeaderProps) {
   const { resolvedTheme, toggleTheme } = useTheme()
 
   return (
@@ -35,14 +24,6 @@ export function HubHeader({ activePage, activeTab, onTabChange }: HubHeaderProps
             aria-hidden
           />
         </a>
-        {activeTab && (
-          <Tabs
-            className={styles.tabs}
-            tabs={HUB_TABS}
-            value={activeTab}
-            onChange={id => onTabChange?.(id as HubTab)}
-          />
-        )}
       </div>
 
       <nav className={styles.nav} aria-label="Utilities">
